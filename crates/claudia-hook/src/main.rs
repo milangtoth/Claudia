@@ -22,6 +22,21 @@ fn claudia_dir() -> Option<PathBuf> {
     Some(PathBuf::from(home).join(".claudia"))
 }
 
+/// Port of the daemon's hook listener: `CLAUDIA_HOOK_PORT` if set, else
+/// `hook_port` from `<claudia dir>/config.json`, else the default. Any parse
+/// problem falls back quietly — the shim must never get in Claude's way.
+fn hook_port(env: Option<String>, config: Option<String>) -> u16 {
+    if let Some(p) = env.and_then(|p| p.trim().parse().ok()) {
+        return p;
+    }
+    config
+        .and_then(|c| serde_json::from_str::<Value>(&c).ok())
+        .and_then(|v| v.get("hook_port").and_then(Value::as_u64))
+        .and_then(|p| u16::try_from(p).ok())
+        .filter(|p| *p != 0)
+        .unwrap_or(DEFAULT_HOOK_PORT)
+}
+
 fn may_block(payload: &Value) -> bool {
     let event = payload.get("hook_event_name").and_then(Value::as_str).unwrap_or("");
     let tool = payload.get("tool_name").and_then(Value::as_str).unwrap_or("");
@@ -32,8 +47,12 @@ fn run() -> Option<String> {
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input).ok()?;
     let payload: Value = serde_json::from_str(&input).ok()?;
-    let token = std::fs::read_to_string(claudia_dir()?.join("token")).ok()?.trim().to_string();
-    let port = std::env::var("CLAUDIA_HOOK_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_HOOK_PORT);
+    let dir = claudia_dir()?;
+    let token = std::fs::read_to_string(dir.join("token")).ok()?.trim().to_string();
+    let port = hook_port(
+        std::env::var("CLAUDIA_HOOK_PORT").ok(),
+        std::fs::read_to_string(dir.join("config.json")).ok(),
+    );
 
     let blocking = may_block(&payload);
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
@@ -62,4 +81,25 @@ fn main() {
         let _ = stdout.flush();
     }
     std::process::exit(0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hook_port_precedence() {
+        let cfg = Some(r#"{ "hook_port": 50001, "log_events": false }"#.to_string());
+        assert_eq!(hook_port(None, None), DEFAULT_HOOK_PORT);
+        assert_eq!(hook_port(None, cfg.clone()), 50001);
+        assert_eq!(hook_port(Some("50002".into()), cfg.clone()), 50002, "env wins");
+        assert_eq!(hook_port(Some("nope".into()), cfg), 50001, "bad env falls back to config");
+    }
+
+    #[test]
+    fn hook_port_ignores_bad_config() {
+        for c in ["not json", "{}", r#"{"hook_port":"50001"}"#, r#"{"hook_port":70000}"#, r#"{"hook_port":0}"#] {
+            assert_eq!(hook_port(None, Some(c.into())), DEFAULT_HOOK_PORT, "{c}");
+        }
+    }
 }

@@ -13,6 +13,11 @@ final class DaemonClient: NSObject, URLSessionWebSocketDelegate {
     private var stopped = false
     private var retryDelay: TimeInterval = 0.5
 
+    /// The bundle's version, or "dev" when run unbundled (`swift run`).
+    static var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+    }
+
     static var claudiaDir: URL {
         if let d = ProcessInfo.processInfo.environment["CLAUDIA_HOME"] { return URL(fileURLWithPath: d) }
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claudia")
@@ -94,7 +99,7 @@ final class DaemonClient: NSObject, URLSessionWebSocketDelegate {
                 let t = session.webSocketTask(with: req)
                 task = t
                 t.resume()
-                send(["type": "hello", "client": "ClaudiaPet-macOS", "version": "0.1.0"])
+                send(["type": "hello", "client": "ClaudiaPet-macOS", "version": Self.appVersion])
                 await receiveLoop(t)
                 onConnection?(false)
             }

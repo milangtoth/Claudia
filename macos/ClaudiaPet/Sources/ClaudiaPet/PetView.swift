@@ -5,12 +5,17 @@ import SwiftUI
 struct PetView: View {
     @EnvironmentObject var store: PetStore
     let onCrabClick: () -> Void
+    /// Hovering the crab (shows the status bubble). Turns off only after a
+    /// short grace period: a hover that flickered off for a moment while the
+    /// panel resized would otherwise hide the bubble and start a loop.
     @State private var hover = false
+    @State private var hoverOffTask: Task<Void, Never>?
     static let shadowMargin: CGFloat = 22
+    static let hoverGrace: Duration = .milliseconds(350)
 
     var body: some View {
         let s = store.state
-        VStack(alignment: store.anchorLeading ? .leading : .trailing, spacing: 6) {
+        VStack(alignment: store.anchorLeading ? .leading : .trailing, spacing: bubbleSpacing) {
             if let top = store.topPrompt {
                 PromptCard(prompt: top, queueCount: s.prompts.count)
                     .background(HitRegion(id: "card"))
@@ -19,25 +24,60 @@ struct PetView: View {
             } else if store.expanded {
                 SessionList()
                     .background(HitRegion(id: "sessions"))
-            } else if showBubble {
+            } else {
+                // Always laid out, only faded: showing it on hover must not
+                // change the content size, or the panel resizes under the
+                // pointer and the crab jumps. Hidden, it is invisible and
+                // click-through (no hit region).
                 StatusBubble(hover: hover)
-                    .background(HitRegion(id: "bubble"))
-                    .transition(.opacity)
+                    .opacity(showBubble ? 1 : 0)
+                    .allowsHitTesting(showBubble)
+                    .background { if showBubble { HitRegion(id: "bubble") } }
+                    // Above the crab's transparent headroom it overlaps.
+                    .zIndex(1)
             }
             DragHandle(onClick: onCrabClick) {
                 CrabView(mood: store.displayMood, activityKind: s.focus?.activity?.kind)
                     .opacity(s.dnd ? 0.55 : 1)
             }
             .background(HitRegion(id: "crab"))
-            .onHover { hover = $0 }
+            .onHover { setHover($0) }
             .help(s.headline)
         }
         // Room for card/bubble shadows (radius 10, y 4) to fade out fully.
         // Transparent margins pass clicks through (see AppDelegate).
         .padding(PetView.shadowMargin)
         .fixedSize()
+        // Pin the content to the crab's corner of the window. The panel
+        // resizes one runloop after the content changes size; until then a
+        // centred layout would shift the crab by half the change (the
+        // "jump"). Pinned, the crab stays put on screen throughout.
+        .frame(maxWidth: .infinity, maxHeight: .infinity,
+               alignment: store.anchorLeading ? .bottomLeading : .bottomTrailing)
         .animation(.spring(duration: 0.3), value: store.topPrompt?.id)
         .animation(.easeInOut(duration: 0.2), value: showBubble)
+    }
+
+    private func setHover(_ on: Bool) {
+        hoverOffTask?.cancel()
+        if on {
+            hover = true
+        } else {
+            hoverOffTask = Task { @MainActor in
+                try? await Task.sleep(for: PetView.hoverGrace)
+                if !Task.isCancelled { hover = false }
+            }
+        }
+    }
+
+    /// Sit the bubble just above the highest pixel the current animation
+    /// draws, not above the sprite's empty headroom. Cards keep the full
+    /// gap. Depends on the mood only, never on hover.
+    private var bubbleSpacing: CGFloat {
+        guard store.topPrompt == nil, !store.expanded else { return 6 }
+        let sheet = SpriteSheet.shared
+        let name = sheet.animationName(mood: store.displayMood, activity: store.state.focus?.activity?.kind)
+        return 6 - CGFloat(sheet.emptyRowsAbove(name)) * 4
     }
 
     private var showBubble: Bool {

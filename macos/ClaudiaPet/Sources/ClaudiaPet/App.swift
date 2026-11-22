@@ -65,9 +65,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             self?.updateClickThrough()
             return e
         }) { mouseMonitors.append(l) }
+        // Permission is requested later, only when notifications become
+        // useful (the first time the crab is hidden) — never at launch.
         if notificationsAvailable {
             UNUserNotificationCenter.current().delegate = self
-            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         }
     }
 
@@ -156,6 +157,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     // MARK: notifications
 
+    /// Notifications only fire while the crab is hidden, so that is when we
+    /// ask. macOS shows the prompt once; later calls just return the answer.
+    private func requestNotificationPermission() {
+        guard notificationsAvailable else { return }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
     private func notify(_ p: PromptView) {
         guard notificationsAvailable else { return }
         let c = UNMutableNotificationContent()
@@ -212,7 +220,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     @objc func toggleHidden() {
         hidden.toggle()
-        if hidden { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
+        if hidden {
+            requestNotificationPermission()
+            panel.orderOut(nil)
+        } else {
+            panel.orderFrontRegardless()
+        }
     }
 
     @objc func toggleDnd() { client.setDnd(!store.state.dnd) }

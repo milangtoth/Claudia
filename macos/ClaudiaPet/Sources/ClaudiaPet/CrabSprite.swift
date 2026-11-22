@@ -98,6 +98,21 @@ final class SpriteSheet {
         return moods[mood.rawValue] ?? "idle"
     }
 
+    /// Empty rows above the highest pixel any frame of `name` draws: the
+    /// canvas reserves headroom for props and jumps that most animations
+    /// don't use.
+    func emptyRowsAbove(_ name: String) -> Int {
+        guard let a = animations[name] else { return 0 }
+        var top = height
+        for f in a.frames {
+            for l in f.layers {
+                guard let p = parts[l.part] else { continue }
+                for px in p.pixels { top = min(top, px.y + l.dy) }
+            }
+        }
+        return max(0, min(top, height))
+    }
+
     /// One-shot to play when switching from `old` to `new` (both loop names).
     func transition(from old: (mood: Mood, activity: String?), to new: (mood: Mood, activity: String?)) -> String? {
         var name: String?

@@ -4,6 +4,24 @@ All notable changes to Claudia are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-11-22
+
+### Fixed
+- Setting `hook_port` in `~/.claudia/config.json` no longer disconnects the
+  crab: the hook now reads the port from the config, not only from the
+  `CLAUDIA_HOOK_PORT` environment variable.
+- The crab and its status bubble no longer jump when the pointer passes over
+  the crab. Showing the bubble on hover no longer resizes the panel, and the
+  bubble waits a moment before hiding.
+- The status bubble sits right above the crab instead of floating above the
+  empty space the sprite keeps for props.
+
+### Changed
+- Claudia no longer asks for notification permission at launch. It asks the
+  first time you hide the crab, since notifications are only sent while it's
+  hidden.
+- The app reports its real version to the daemon instead of a fixed "0.1.0".
+
 ## [0.1.0] - 2026-11-22
 
 First public release.
@@ -28,4 +46,5 @@ First public release.
 - Tested on macOS 26 on Apple Silicon. macOS 14–15 and Intel Macs are
   supported by the build but have not been tested on real hardware yet.
 
+[0.1.1]: https://github.com/milangtoth/Claudia/releases/tag/v0.1.1
 [0.1.0]: https://github.com/milangtoth/Claudia/releases/tag/v0.1.0

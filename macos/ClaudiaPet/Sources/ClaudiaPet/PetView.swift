@@ -192,17 +192,24 @@ final class DragHostView<Content: View>: NSHostingView<Content> {
 
 /// Records an interactive element's frame (window coordinates, top-left
 /// origin) so the panel can let clicks fall through everywhere else.
+///
+/// Each view instance registers under its own key: when one card replaces
+/// another, SwiftUI may run the new card's onAppear before the old card's
+/// onDisappear, and a shared key would let the old card delete the new
+/// card's region (leaving the new card click-through).
 struct HitRegion: View {
     let id: String
     @EnvironmentObject var store: PetStore
+    @State private var key = UUID().uuidString
 
     var body: some View {
         GeometryReader { g in
             let f = g.frame(in: .global)
+            let k = "\(id)#\(key)"
             Color.clear
-                .onAppear { store.hitRegions[id] = f }
-                .onChange(of: f) { _, new in store.hitRegions[id] = new }
-                .onDisappear { store.hitRegions[id] = nil }
+                .onAppear { store.hitRegions[k] = f }
+                .onChange(of: f) { _, new in store.hitRegions[k] = new }
+                .onDisappear { store.hitRegions[k] = nil }
         }
     }
 }

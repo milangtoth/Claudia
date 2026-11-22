@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Source of truth for Claudia's crab pixel art.
 
+Style: the flat Claude mascot — a single-colour rectangle body, square black
+eyes, square hand nubs and four thin legs, animated through bobbing, leaning,
+leg stretch/squash and jumps rather than shading or detail.
+
 Edit the parts / choreography below, then run:
 
     python3 tools/make_crab_sprites.py
@@ -12,42 +16,35 @@ crates/claudia-protocol/tests/assets.rs).
 import json
 import os
 
-W, H = 32, 24
-# Parts are authored on a 28x22 grid and drawn 2px right / 2px lower,
-# leaving room for hops, the scuttle sway and props at the edges.
-X_OFF, Y_OFF = 2, 2
+W, H = 26, 28
+# Parts are authored with the crab's body top at y=4 and the ground at y=19;
+# everything is drawn 8px lower, leaving headroom for jumps and effects
+# (effects can therefore be authored at negative y).
+Y_OFF = 8
+GROUND = 19
 
 PALETTE = {
-    "o": "#D97757",  # body
-    "h": "#E8957A",  # highlight
-    "H": "#F2B39C",  # top highlight
-    "s": "#B85F42",  # shade
-    "d": "#8F4530",  # deep shade
-    "p": "#C4623F",  # pincer
-    "P": "#EBA58A",  # pincer tip
-    "k": "#1C1A19",  # eyes / outlines
-    "w": "#FFFFFF",  # eye glint
-    "b": "#F08F7E",  # blush
-    "g": "#00000030",  # ground shadow
+    "o": "#DD775B",  # crab
+    "f": "#C96A50",  # hand in front of the body
+    "k": "#1F1D1C",  # eyes, "!", outlines
     "W": "#FFFFFF",
+    "z": "#8EA4C8",  # z's
+    "c": "#8A8F98",  # rain cloud
+    "d": "#6BBBE0",  # rain drop
     "r": "#E5484D",
+    "b": "#4A90D9",
     "y": "#FFD166",
-    "Y": "#F4A93B",
-    "c": "#BFE6F7",  # bubble
-    "C": "#6BBBE0",  # bubble rim
-    "z": "#8EA4C8",
+    "g": "#5BBE6A",
+    "q": "#9B7BEA",
+    "A": "#5F6672",  # laptop / dark metal
     "m": "#24272E",  # screen
     "G": "#6EE7A0",  # terminal text
-    "a": "#A7AEB8",  # metal
-    "A": "#5F6672",  # dark metal
+    "a": "#A7AEB8",  # light metal
     "n": "#F5F1E8",  # paper
     "l": "#A39C90",  # paper lines
     "e": "#F2C14E",  # pencil
     "t": "#3A3A3A",  # graphite
     "x": "#F28B9A",  # eraser
-    "B": "#4A90D9",  # ocean
-    "E": "#5BBE6A",  # land
-    "q": "#9B7BEA",  # puzzle
 }
 
 PARTS = {}
@@ -56,173 +53,94 @@ PARTS = {}
 def part(name, x, y, rows):
     widths = {len(r) for r in rows}
     assert len(widths) == 1, f"{name}: ragged rows {widths}"
-    PARTS[name] = {"x": x + X_OFF, "y": y + Y_OFF, "rows": rows}
+    PARTS[name] = {"x": x, "y": y + Y_OFF, "rows": rows}
 
 
-def mirror(src, dst):
-    p = PARTS[src]
-    w = len(p["rows"][0])
-    PARTS[dst] = {"x": W - (p["x"] + w), "y": p["y"], "rows": [r[::-1] for r in p["rows"]]}
+def pixels(name, points):
+    """Part from a list of (x, y, colour) points."""
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    x0, y0 = min(xs), min(ys)
+    grid = [["."] * (max(xs) - x0 + 1) for _ in range(max(ys) - y0 + 1)]
+    for px, py, c in points:
+        grid[py - y0][px - x0] = c
+    part(name, x0, y0, ["".join(r) for r in grid])
 
 
-# ─────────────────────────── body ───────────────────────────
-BODY = [
-    ".hHHHHHHHHHHh.",
-    "hoooooooooooos",
-    "hoooooooooooos",
-    "oooooooooooooo",
-    "oooooooooooooo",
-    "oooooooooooooo",
-    "ooooooooooooos",
-    "ssssssssssssss",
-    ".dddddddddddd.",
-]
-part("body", 7, 8, BODY)
-# breathe/crouch: one middle row removed, sits 1px lower
-part("body.squash", 7, 9, BODY[:4] + BODY[5:])
-# compacting: two rows removed, wider rim
-part("body.squash2", 7, 10, BODY[:3] + BODY[5:])
-# hop: one extra row
-part("body.stretch", 7, 7, BODY[:4] + ["oooooooooooooo"] + BODY[4:])
+def two_eyes(name, eye_rows, ox=0, oy=0):
+    """Place the same eye pattern at both eye positions (x 7 and 17, y 8)."""
+    gap = 10 - len(eye_rows[0])
+    part(name, 7 + ox, 8 + oy, [r + "." * gap + r for r in eye_rows])
 
-# ─────────────────────────── eyes ───────────────────────────
-part("eyes.open", 10, 10, ["kw....kw", "kk....kk", "kk....kk"])
-part("eyes.blink", 10, 11, ["........", "kk....kk"])
-part("eyes.wide", 10, 9, ["kw....kw", "kk....kk", "kk....kk", "kk....kk"])
-part("eyes.up", 10, 9, ["kw....kw", "kk....kk"])
-part("eyes.sleep", 9, 11, ["k..k..k..k", ".kk....kk."])
-part("eyes.happy", 9, 10, [".kk....kk.", "k..k..k..k"])
-part("eyes.spiral1", 9, 10, ["k.k....k.k", ".k......k.", "k.k....k.k"])
-part("eyes.spiral2", 9, 10, [".k......k.", "kkk....kkk", ".k......k."])
-part("eyes.squeeze", 9, 10, ["k........k", ".k......k.", "k........k"])
-part("blush", 8, 13, ["bb........bb"])
 
-# ─────────────────────────── claws ───────────────────────────
-# chunky two-finger pincers: fingers (P tips), palm, then the arm (o)
-part("claw.l.down", 0, 9, [
-    "PP.PP..",
-    "pp.pp..",
-    "ppppooo",
-    "ppppsss",
-    ".pp....",
-])
-part("claw.l.snap", 0, 9, [
-    ".PPP...",
-    "ppppp..",
-    "ppppooo",
-    "ppppsss",
-    ".pp....",
-])
-part("claw.l.up", 1, 1, [
-    "PP.PP..",
-    "pp.pp..",
-    "ppppp..",
-    "ppppp..",
-    ".ppp...",
-    "..oo...",
-    "..ooo..",
-    "...ooo.",
-    "....ooo",
-])
-part("claw.l.wave", 0, 4, [
-    "PP.PP..",
-    "pp.pp..",
-    "ppppp..",
-    ".pppoo.",
-    "...ooo.",
-    ".....oo",
-])
-part("claw.l.droop", 1, 13, [
-    "...ooo",
-    ".pppp.",
-    "pppps.",
-    "PP.PP.",
-])
-for pose in ["down", "snap", "up", "wave", "droop"]:
-    mirror(f"claw.l.{pose}", f"claw.r.{pose}")
-# right claw holding a prop above it
-part("claw.r.hold", 21, 8, [
-    "..PP.PP",
-    "..pp.pp",
-    "..ppppp",
-    "oooppps",
-    "sss.pp.",
-])
-# right claw pointing down, typing on the terminal
-part("claw.r.tap", 21, 9, [
-    "oooppp.",
-    "sssppp.",
-    "..pp.pp",
-    "..PP.PP",
-])
+# ─────────────────────────── crab ───────────────────────────
+part("body", 3, 4, ["o" * 20] * 12)
 
-# ─────────────────────────── legs ───────────────────────────
-part("legs.stand", 8, 17, [".s.s....s.s.", ".s.s....s.s.", ".d.d....d.d."])
-part("legs.step1", 8, 17, [".s.s....s.s.", ".s.s....s.s.", "...d......d."])
-part("legs.step2", 8, 17, [".s.s....s.s.", "s.s....s.s..", "d.d....d.d.."])
-part("legs.step3", 8, 17, [".s.s....s.s.", ".s.s....s.s.", ".d......d..."])
-part("legs.step4", 8, 17, [".s.s....s.s.", "..s.s....s.s", "..d.d....d.d"])
-part("legs.tap", 8, 17, [".s.s....s.s.", ".s.s....s.s.", ".d.d....d..."])
-part("legs.tuck", 8, 17, [".d.d....d.d."])
-part("legs.dangle", 8, 17, [".s.s....s.s.", ".d.d....d.d."])
+LEG_X = [5, 9, 15, 19]
+for n in range(1, 5):
+    part(f"leg.{n}", 0, GROUND - n + 1, ["oo"] * n)  # standing on the ground
+    part(f"legup.{n}", 0, 16, ["oo"] * n)             # hanging from the hip (lifted foot)
 
-# ─────────────────────────── props ───────────────────────────
-part("prop.terminal.1", 21, 13, ["AAAAAAA", "AmGmmmA", "AmmGGmA", "AAAAAAA", "aaaaaaa"])
-part("prop.terminal.2", 21, 13, ["AAAAAAA", "AmGmmmA", "AmmGGGA", "AAAAAAA", "aaaaaaa"])
-part("prop.terminal.3", 21, 13, ["AAAAAAA", "AmGGmmA", "AmmmmmA", "AAAAAAA", "aaaaaaa"])
-part("prop.pencil", 21, 3, [".....xx", "....eex", "...eee.", "..eee..", ".nee...", "tn....."])
-part("prop.page.1", 22, 2, ["nnnnnl", "nllnnn", "nnnnnn", "nlllnn", "nnnnnn", "nllnnn"])
-part("prop.page.2", 22, 2, ["nnnnnl", "nlllnn", "nnnnnn", "nllnnn", "nnnnnn", "nlllnn"])
-part("prop.magnifier", 21, 2, [".AAA..", "AcccA.", "AcWcA.", "AcccA.", ".AAAa.", "....aa"])
-part("prop.globe.1", 22, 3, [".BBBB.", "BEEBBB", "BEBBEB", "BBBEEB", "BBBBEB", ".BBBB."])
-part("prop.globe.2", 22, 3, [".BBBB.", "BBEEBB", "EBBEBB", "EBBBEE", "BEBBBE", ".BBBB."])
-part("prop.globe.3", 22, 3, [".BBBB.", "BBBEEB", "BEBBEB", "BEEBBB", "BEBBBB", ".BBBB."])
-part("prop.gear.1", 22, 4, ["a.a.a", ".aaa.", "aaAaa", ".aaa.", "a.a.a"])
-part("prop.gear.2", 22, 4, [".aaa.", "aaaaa", "aaAaa", "aaaaa", ".aaa."])
-part("prop.clipboard", 22, 2, [".AAA.", "nnnnn", "nkllk", "nnnnn", "nkllk", "nnnnn"])
-part("prop.clipboard.check", 22, 2, [".AAA.", "nnnnn", "nEnll", "nnnnn", "nkllk", "nnnnn"])
-part("prop.puzzle", 22, 4, ["..q..", "qqqqq", "qqqq.", "qqqqq", "..q.."])
-part("prop.mini_crab.1", 21, 15, ["P.....P", "p.hhh.p", "pokokop", ".sssss.", ".d...d."])
-part("prop.mini_crab.2", 21, 15, ["P.....P", "p.hhh.p", "pokokop", ".sssss.", "..d.d.."])
+HAND = ["oo", "oo", "oo"]
+part("hand.l.down", 1, 11, HAND)
+part("hand.r.down", 23, 11, HAND)
+part("hand.l.mid", 1, 6, HAND)
+part("hand.r.mid", 23, 6, HAND)
+part("hand.l.droop", 1, 13, HAND)
+part("hand.r.droop", 23, 13, HAND)
+part("hand.l.up", 1, 1, HAND + [".o", ".o"])
+part("hand.r.up", 23, 1, HAND + ["o.", "o."])
+part("hand.r.front", 19, 12, ["fff"] * 3)
+part("hand.r.type", 23, 12, ["oo", "oo"])
+
+two_eyes("eyes.open", ["kk", "kk"])
+two_eyes("eyes.closed", ["kk"], oy=1)
+two_eyes("eyes.up", ["kk", "kk"], ox=1, oy=-1)
+two_eyes("eyes.happy", [".kk.", "k..k"], ox=-1)
+two_eyes("eyes.x", ["k.k", ".k.", "k.k"], oy=-1)
 
 # ─────────────────────────── effects ───────────────────────────
-part("fx.shadow", 7, 20, ["..gggggggggg..", "....gggggg...."])
-part("fx.shadow.small", 9, 20, ["..gggggg..", "...gggg..."])
-part("fx.z", 21, 6, ["zzz", ".z.", "zzz"])
-part("fx.Z", 23, 1, ["zzzz", "..z.", ".z..", "zzzz"])
-part("fx.bubble.1", 21, 11, ["c"])
-part("fx.bubble.2", 21, 10, ["Cc", "cC"])
-part("fx.bubble.3", 21, 8, [".CC.", "CWcC", "CccC", ".CC."])
-part("fx.pop", 21, 8, ["c..c", ".W..", "..W.", "c..c"])
-part("fx.bang", 11, 0, [".kkk.", "kWrWk", "kWrWk", "kWWWk", "kWrWk", ".kkk."])
-for i, filled in enumerate(["kWAWWWWWk", "kWAWAWWWk", "kWAWAWAWk"], start=1):
-    part(f"fx.dots.{i}", 18, 0, [".kkkkkkk.", "kWWWWWWWk", filled, "kWWWWWWWk", ".kkkkkkk.", "..k......", ".k......."])
-part("fx.sparkle", 11, 0, ["..y..", "..y..", "yyYyy", "..y..", "..y.."])
-part("fx.sparkle.small", 3, 3, [".y.", "yYy", ".y."])
-part("fx.star", 0, 0, [".y.", "yYy", ".y."])
-part("fx.spark.l", 4, 12, ["y.", ".y", "y."])
-part("fx.spark.r", 22, 12, [".y", "y.", ".y"])
-part("fx.confetti.1", 2, 0, [
-    "...r.........B.........y",
-    "........y...............",
-    ".E..............q.......",
-    "..........r.............",
-    "....................E...",
-])
-part("fx.confetti.2", 2, 0, [
-    "..........B.............",
-    ".y..................r...",
-    ".......q................",
-    "...r.............E......",
-    "..............y.........",
-])
-part("fx.confetti.3", 2, 0, [
-    "......E...........r.....",
-    "..............q.........",
-    "...........y............",
-    ".r......................",
-    "........B............y..",
-])
+part("fx.bang", 12, -4, ["kk", "kk", "kk", "kk", "..", "kk"])
+for n in (1, 2, 3):
+    dots = "".join("k" if i in (1, 3, 5)[:n] else "W" for i in range(7))
+    part(f"fx.dots.{n}", 15, -6, [
+        ".kkkkkkkkk",
+        ".kWWWWWWWk",
+        ".k" + dots + "k",
+        ".kWWWWWWWk",
+        ".kkkkkkkkk",
+        "k.........",
+    ])
+part("fx.z", 21, -1, ["zz", "zz"])
+part("fx.cloud", 8, -5, ["..ccc.cc..", ".cccccccc.", "cccccccccc"])
+part("fx.drop", 0, 0, ["d"])
+
+CONFETTI = [
+    [(2, -4, "r"), (8, -6, "b"), (17, -5, "y"), (22, -3, "g"), (12, -2, "q")],
+    [(4, -2, "y"), (10, -5, "r"), (15, -3, "b"), (21, -6, "q"), (1, -6, "g")],
+    [(3, -1, "b"), (11, -3, "g"), (19, -1, "r"), (24, -4, "y"), (7, -4, "q")],
+]
+for i, pts in enumerate(CONFETTI, start=1):
+    pixels(f"fx.confetti.{i}", pts)
+
+# ─────────────────────────── props (flat) ───────────────────────────
+# Held props rest on the raised right hand (x 23–24, y 1–3).
+for i, text in enumerate(["GmmG", "mGGm", "GGGm"], start=1):
+    part(f"prop.laptop.{i}", 20, 13, ["AAAAAA", "A" + text + "A", "AmmmmA", "AAAAAA"])
+part("prop.laptop.base", 19, 17, ["aaaaaaa"])
+part("prop.pencil", 20, -3, ["...xx", "..ee.", ".ee..", "ee...", "t...."])
+part("prop.page.1", 21, -3, ["nnnn", "nlln", "nnnn", "nlln", "nnnn"])
+part("prop.page.2", 21, -3, ["nnnn", "nnnn", "nlln", "nnnn", "nlln"])
+part("prop.magnifier", 20, -3, [".AAA.", "AnnnA", "AnnnA", ".AAA.", "....A"])
+part("prop.globe.1", 20, -3, [".bbb.", "bggbb", "bgbbg", "bbbgb", ".bbb."])
+part("prop.globe.2", 20, -3, [".bbb.", "bbggb", "gbbgb", "bgbbb", ".bbb."])
+part("prop.gear.1", 20, -3, ["a.a.a", ".aaa.", "aaAaa", ".aaa.", "a.a.a"])
+part("prop.gear.2", 20, -3, [".aaa.", "aaaaa", "aaAaa", "aaaaa", ".aaa."])
+part("prop.clipboard", 21, -3, [".AA.", "nnnn", "nkln", "nnnn", "nkln"])
+part("prop.clipboard.check", 21, -3, [".AA.", "nnnn", "ngln", "nnnn", "ngln"])
+part("prop.puzzle", 20, -2, ["..q..", "qqqqq", "qqqq.", "qqqqq"])
+part("prop.mini_crab.1", 20, -3, ["ooooo", "okoko", "ooooo", "o.o.o"])
+part("prop.mini_crab.2", 20, -3, ["ooooo", "okoko", "ooooo", ".o.o."])
 
 # ─────────────────────────── choreography ───────────────────────────
 
@@ -231,25 +149,27 @@ def L(name, dx=0, dy=0):
     return [name, dx, dy]
 
 
-def crab(eyes="eyes.open", lc="claw.l.down", rc="claw.r.down", legs="legs.stand", body="body",
-         dx=0, dy=0, eye_dx=0, eye_dy=0, blush=False, shadow="fx.shadow", behind=(), front=(),
-         lc_d=(0, 0), rc_d=(0, 0)):
-    """One composed frame. dy < 0 lifts the whole crab (legs too);
-    dy > 0 lowers the body onto the legs (crouch/slump)."""
-    air = min(dy, 0)
-    out = []
-    if shadow:
-        out.append(L(shadow))
-    out += list(behind)
-    out.append(L(legs, dx, air))
-    out.append(L(body, dx, dy))
-    if lc:
-        out.append(L(lc, dx + lc_d[0], dy + lc_d[1]))
-    if rc:
-        out.append(L(rc, dx + rc_d[0], dy + rc_d[1]))
-    out.append(L(eyes, dx + eye_dx, dy + eye_dy))
-    if blush:
-        out.append(L("blush", dx, dy))
+def crab(eyes="eyes.open", lh="down", rh="down", dx=0, dy=0, lift=0, legs=None, edx=0, edy=0,
+         front=(), behind=()):
+    """One composed frame.
+
+    dy > 0 sinks the body onto the legs (legs shorten, feet stay planted);
+    lift > 0 makes the whole crab airborne. `legs` overrides per-leg parts,
+    e.g. ["leg.4", "legup.3", ...] for a walk step.
+    """
+    if legs is None:
+        n = max(1, 4 - max(dy, 0)) if lift == 0 else 4
+        legs = [f"leg.{n}"] * 4
+    by = dy - lift
+    out = list(behind)
+    for name, lx in zip(legs, LEG_X):
+        out.append(L(name, lx + dx, -lift))
+    out.append(L("body", dx, by))
+    if lh:
+        out.append(L(f"hand.l.{lh}", dx, by))
+    if rh:
+        out.append(L(f"hand.r.{rh}", dx, by))
+    out.append(L(eyes, dx + edx, by + edy))
     out += list(front)
     return out
 
@@ -265,184 +185,171 @@ def anim(name, frames, loop=True):
     ANIMS[name] = {"loop": loop, "frames": frames}
 
 
-# idle: breathe, blink, glance around, snap a claw
-breathe_in = crab()
-breathe_out = crab(body="body.squash", eye_dy=1, lc_d=(0, 1), rc_d=(0, 1))
+# idle: a slow 1px bob, a blink, a glance each way
 anim("idle", [
-    F(700, breathe_in), F(700, breathe_out),
-    F(700, breathe_in), F(120, crab(eyes="eyes.blink")), F(580, breathe_out),
-    F(500, crab(eye_dx=-1)), F(500, crab(eye_dx=-1, body="body.squash", eye_dy=1, lc_d=(0, 1), rc_d=(0, 1))),
-    F(500, crab(eye_dx=1)), F(300, crab()),
-    F(140, crab(rc="claw.r.snap")), F(140, crab()), F(140, crab(rc="claw.r.snap")), F(500, breathe_out),
-    F(700, breathe_in), F(120, crab(eyes="eyes.blink")), F(700, breathe_out),
+    F(700, crab()),
+    F(700, crab(dy=1)),
+    F(700, crab()),
+    F(130, crab(eyes="eyes.closed")),
+    F(570, crab(dy=1)),
+    F(700, crab(edx=-1)),
+    F(700, crab(edx=-1, dy=1)),
+    F(700, crab(edx=1)),
+    F(700, crab(dy=1)),
 ])
 
-# sleeping: tucked, slow breath, bubble from the mouth, rising z's
-def sleepy(body="body", front=()):
-    lift = 1 if body == "body" else 0
-    return crab(eyes="eyes.sleep", legs="legs.tuck", body=body, dy=1 + (0 if body == "body" else 0), blush=True,
-                lc="claw.l.droop", rc="claw.r.droop", lc_d=(0, -1), rc_d=(0, -1), front=front,
-                eye_dy=0 if lift else 1)
+
+# sleeping: deliberately calm — a slow breath and one faint z
+def sleepy(dy, z=None):
+    return crab(eyes="eyes.closed", lh="droop", rh="droop", dy=dy, front=[L("fx.z", *z)] if z else [])
 
 
 anim("sleeping", [
-    F(800, sleepy(front=[L("fx.bubble.1")])),
-    F(800, sleepy("body.squash", front=[L("fx.bubble.2"), L("fx.z")])),
-    F(800, sleepy(front=[L("fx.bubble.3"), L("fx.z", 1, -2)])),
-    F(250, sleepy("body.squash", front=[L("fx.pop"), L("fx.z", 2, -4), L("fx.Z")])),
-    F(800, sleepy("body.squash", front=[L("fx.Z", 1, -1)])),
-    F(800, sleepy(front=[])),
+    F(800, sleepy(2, (0, 0))),
+    F(800, sleepy(2, (0, -1))),
+    F(800, sleepy(3, (1, -2))),
+    F(800, sleepy(3)),
 ])
 
-# thinking: claw to chin, eyes up, dots fill in, foot tap
-def think(dots, legs="legs.stand", eye_dx=1):
-    # pondering: the left pincer clicks while a foot taps
-    lc = "claw.l.snap" if legs == "legs.tap" else "claw.l.down"
-    return crab(eyes="eyes.up", lc=lc, legs=legs, eye_dx=eye_dx, front=[L(f"fx.dots.{dots}")])
+
+# thinking: hand at the chin, eyes up, dots fill in, one foot taps
+def think(n, tap):
+    legs = ["leg.4", "leg.4", "leg.4", "legup.3" if tap else "leg.4"]
+    return crab(eyes="eyes.up", rh="front", legs=legs, front=[L(f"fx.dots.{n}")])
 
 
-anim("thinking", [
-    F(380, think(1)), F(380, think(1, "legs.tap")),
-    F(380, think(2)), F(380, think(2, "legs.tap")),
-    F(380, think(3)), F(380, think(3, "legs.tap", 0)),
-    F(380, think(3, eye_dx=0)), F(380, think(1, "legs.tap", 0)),
-])
+anim("thinking", [F(380, think(1 + (i % 3), i % 2 == 1)) for i in range(6)])
 
-# compacting: squeezed like a sponge
+# compacting: squash down and pop back
 anim("compacting", [
-    F(220, crab(eyes="eyes.squeeze", body="body.squash", eye_dy=1, lc_d=(1, 1), rc_d=(-1, 1))),
-    F(220, crab(eyes="eyes.squeeze", body="body.squash2", eye_dy=1, lc_d=(2, 2), rc_d=(-2, 2),
-                front=[L("fx.spark.l"), L("fx.spark.r")])),
-    F(220, crab(eyes="eyes.squeeze", body="body.squash", eye_dy=1, lc_d=(1, 1), rc_d=(-1, 1))),
-    F(260, crab(eyes="eyes.blink")),
+    F(220, crab(eyes="eyes.closed", dy=1)),
+    F(220, crab(eyes="eyes.closed", dy=2, lh="droop", rh="droop")),
+    F(220, crab(eyes="eyes.closed", dy=1)),
+    F(260, crab()),
 ])
 
-# needs input: crouch → hop → land, claws waving, "!" bubble
-bang = lambda dy=0: [L("fx.bang", 0, dy)]
+
+# needs input: crouch → jump on an arc → land → wave, "!" above the head
+def alert(ms, **kw):
+    lift, dy = kw.get("lift", 0), kw.get("dy", 0)
+    return F(ms, crab(front=[L("fx.bang", 0, dy - lift)], **kw))
+
+
 anim("needs_input", [
-    F(110, crab(eyes="eyes.wide", body="body.squash", eye_dy=1, dy=0, lc_d=(0, 1), rc_d=(0, 1), front=bang(1))),
-    F(90, crab(eyes="eyes.wide", body="body.stretch", lc="claw.l.up", rc="claw.r.up", eye_dy=-1, dy=-1,
-               shadow="fx.shadow.small", front=bang(-1))),
-    F(170, crab(eyes="eyes.wide", lc="claw.l.up", rc="claw.r.wave", legs="legs.dangle", dy=-2,
-                shadow="fx.shadow.small", front=bang(-1))),
-    F(170, crab(eyes="eyes.wide", lc="claw.l.wave", rc="claw.r.up", legs="legs.dangle", dy=-2,
-                shadow="fx.shadow.small", front=bang(-1))),
-    F(110, crab(eyes="eyes.wide", body="body.squash", eye_dy=1, lc_d=(0, 1), rc_d=(0, 1), front=bang(1))),
-    F(320, crab(eyes="eyes.wide", lc="claw.l.up", rc="claw.r.wave", front=bang())),
-    F(320, crab(eyes="eyes.wide", lc="claw.l.wave", rc="claw.r.up", front=bang())),
-    F(320, crab(eyes="eyes.wide", lc="claw.l.up", rc="claw.r.wave", front=bang())),
-    F(120, crab(eyes="eyes.blink", lc="claw.l.wave", rc="claw.r.up", front=bang())),
-    F(320, crab(eyes="eyes.wide", lc="claw.l.wave", rc="claw.r.up", front=bang())),
+    alert(140, dy=1),
+    alert(90, lift=2, lh="up", rh="up"),
+    alert(170, lift=3, lh="up", rh="up"),
+    alert(90, lift=2, lh="up", rh="up"),
+    alert(100, dy=1, lh="up", rh="up"),
+    alert(300, lh="up", rh="mid"),
+    alert(300, lh="mid", rh="up"),
+    alert(300, lh="up", rh="mid"),
+    alert(120, eyes="eyes.closed", lh="mid", rh="up"),
+    alert(300, lh="mid", rh="up"),
 ])
 anim("surprise", [
-    F(90, crab(eyes="eyes.blink")),
-    F(140, crab(eyes="eyes.wide", body="body.stretch", lc="claw.l.up", rc="claw.r.up", eye_dy=-1, dy=-2,
-                legs="legs.dangle", shadow="fx.shadow.small")),
-    F(120, crab(eyes="eyes.wide", body="body.squash", eye_dy=1, lc_d=(0, 1), rc_d=(0, 1))),
+    F(90, crab(eyes="eyes.closed")),
+    F(150, crab(lift=3, lh="up", rh="up")),
+    F(120, crab(dy=1)),
 ], loop=False)
 
-# done: the celebration you liked — same rhythm, nicer art, confetti
-def party(up, confetti, sparkle_dy=0):
-    return crab(eyes="eyes.happy", lc="claw.l.up" if up else "claw.l.down", rc="claw.r.up" if up else "claw.r.down",
-                dy=-1 if up else 0, blush=True, shadow="fx.shadow.small" if up else "fx.shadow",
-                behind=[L(f"fx.confetti.{confetti}")], front=[L("fx.sparkle", 0, sparkle_dy)] if up else [])
-
-
+# done: the celebration — hands up/down every 450ms, ^ ^ eyes, confetti
 anim("done", [
-    F(450, party(True, 1)), F(450, party(False, 2)),
-    F(450, party(True, 3, 1)), F(450, party(False, 1)),
+    F(450, crab(eyes="eyes.happy", lh="up" if i % 2 == 0 else "down", rh="up" if i % 2 == 0 else "down",
+                lift=1 if i % 2 == 0 else 0, behind=[L(f"fx.confetti.{i % 3 + 1}", 0, i % 2)]))
+    for i in range(4)
 ])
 
-# error: slumped, dizzy, stars orbiting the head
-ORBIT = [(7, 6), (10, 3), (14, 2), (18, 3), (21, 6), (14, 7)]
+# error: slumped under a little rain cloud — no yellow, no raised hands
+DROP_X = [10, 13, 16]
 
 
-def dizzy(i, eyes):
-    stars = [L("fx.star", *ORBIT[(i + k * 2) % len(ORBIT)]) for k in range(3)]
-    return crab(eyes=eyes, dy=1, lc="claw.l.droop", rc="claw.r.droop", body="body", front=stars,
-                legs="legs.stand", dx=(-1 if i % 2 else 0))
+def gloomy(i):
+    shake = -1 if i == 0 else 1 if i == 1 else 0
+    drops = [L("fx.drop", x, -1 + ((i + k * 2) % 4)) for k, x in enumerate(DROP_X)]
+    return crab(eyes="eyes.x", lh="droop", rh="droop", dy=2, dx=shake, front=[L("fx.cloud")] + drops)
 
 
-anim("error", [F(170, dizzy(i, "eyes.spiral1" if i % 2 == 0 else "eyes.spiral2")) for i in range(6)])
+anim("error", [F(220, gloomy(i)) for i in range(8)])
 
 # wake up: stretch and blink
 anim("wake", [
-    F(160, crab(eyes="eyes.sleep", legs="legs.tuck", dy=1)),
-    F(260, crab(eyes="eyes.blink", body="body.stretch", lc="claw.l.up", rc="claw.r.up", eye_dy=-1)),
-    F(120, crab(eyes="eyes.open")),
-    F(120, crab(eyes="eyes.blink")),
+    F(160, sleepy(2)),
+    F(260, crab(eyes="eyes.closed", lift=1, lh="up", rh="up")),
+    F(120, crab()),
+    F(120, crab(eyes="eyes.closed")),
 ], loop=False)
 
-# working: one animation per activity kind
-SCUTTLE = ["legs.step1", "legs.step2", "legs.step3", "legs.step4"]
-SWAY = [0, -1, 0, 1]
+# working: walk/lean cycle with a prop held up in the right hand
+WALK_LEGS = [
+    ["leg.4", "legup.3", "leg.4", "legup.3"],
+    ["leg.4"] * 4,
+    ["legup.3", "leg.4", "legup.3", "leg.4"],
+    ["leg.4"] * 4,
+]
+WALK_DX = [0, 1, 0, -1]
 
 
-def scuttle(props, eyes_dx=1, eye_dy=0, ms=140, lc_cycle=("claw.l.down", "claw.l.down", "claw.l.snap", "claw.l.down")):
+def walk(props, ms=140, rh="up", edx=1):
     frames = []
-    for i, prop in enumerate(props):
+    for i, p in enumerate(props):
         j = i % 4
-        p = prop if isinstance(prop, list) else [L(prop)]
-        moved = [[n, dx + SWAY[j], dy] for n, dx, dy in p]
-        frames.append(F(ms, crab(legs=SCUTTLE[j], dx=SWAY[j], rc="claw.r.hold", lc=lc_cycle[j],
-                                 eye_dx=eyes_dx, eye_dy=eye_dy, front=moved)))
+        layers = [[n, x + WALK_DX[j], y] for n, x, y in p]
+        frames.append(F(ms, crab(legs=WALK_LEGS[j], dx=WALK_DX[j], rh=rh, edx=edx, front=layers)))
     return frames
 
 
-anim("work.run", [
-    F(130, crab(rc="claw.r.tap", eye_dx=1, front=[L("prop.terminal.1")])),
-    F(130, crab(rc="claw.r.tap", rc_d=(0, 1), eye_dx=1, front=[L("prop.terminal.2")])),
-    F(130, crab(rc="claw.r.tap", eye_dx=1, lc="claw.l.snap", front=[L("prop.terminal.2")])),
-    F(130, crab(rc="claw.r.tap", rc_d=(0, 1), eye_dx=1, front=[L("prop.terminal.3")])),
-    F(130, crab(rc="claw.r.tap", eye_dx=1, front=[L("prop.terminal.3")])),
-    F(130, crab(rc="claw.r.tap", rc_d=(0, 1), eye_dx=1, body="body.squash", eye_dy=1, lc_d=(0, 1),
-                front=[L("prop.terminal.1")])),
-])
-anim("work.edit", scuttle([
-    [L("prop.pencil")], [L("prop.pencil", 1, 1)], [L("prop.pencil")], [L("prop.pencil", -1, 1)],
-]))
-anim("work.read", [
-    F(600, crab(rc="claw.r.hold", eye_dx=1, eye_dy=-1, front=[L("prop.page.1")])),
-    F(600, crab(rc="claw.r.hold", eye_dx=1, eye_dy=-1, body="body.squash", lc_d=(0, 1), front=[L("prop.page.1", 0, 1)])),
-    F(120, crab(rc="claw.r.hold", eyes="eyes.blink", eye_dx=1, front=[L("prop.page.2")])),
-    F(600, crab(rc="claw.r.hold", eye_dx=1, eye_dy=-1, front=[L("prop.page.2")])),
-    F(600, crab(rc="claw.r.hold", eye_dx=1, eye_dy=-1, body="body.squash", lc_d=(0, 1), front=[L("prop.page.1", 0, 1)])),
-])
-anim("work.search", scuttle([
-    [L("prop.magnifier", -1, 0)], [L("prop.magnifier", 0, -1)], [L("prop.magnifier", 1, 0)], [L("prop.magnifier", 0, 1)],
-], eyes_dx=0))
-anim("work.web", scuttle(["prop.globe.1", "prop.globe.2", "prop.globe.3", "prop.globe.2"]))
-anim("work.agent", [
-    F(150, crab(legs=SCUTTLE[i % 4], dx=SWAY[i % 4], eye_dx=1,
-                front=[L("prop.mini_crab.1" if i % 2 == 0 else "prop.mini_crab.2", SWAY[(i + 2) % 4], 0)]))
-    for i in range(4)
-])
-anim("work.mcp", scuttle([[L("prop.puzzle")], [L("prop.puzzle", 0, -1)], [L("prop.puzzle")], [L("prop.puzzle", 0, 1)]]))
-anim("work.plan", [
-    F(500, crab(rc="claw.r.hold", eye_dx=1, front=[L("prop.clipboard")])),
-    F(500, crab(rc="claw.r.hold", eye_dx=1, body="body.squash", eye_dy=1, lc_d=(0, 1), front=[L("prop.clipboard", 0, 1)])),
-    F(500, crab(rc="claw.r.hold", eye_dx=1, front=[L("prop.clipboard.check")])),
-    F(500, crab(rc="claw.r.hold", eye_dx=1, body="body.squash", eye_dy=1, lc_d=(0, 1), front=[L("prop.clipboard.check", 0, 1)])),
-])
-anim("work.other", scuttle(["prop.gear.1", "prop.gear.2", "prop.gear.1", "prop.gear.2"]))
+def laptop(i):
+    return [L("prop.laptop.base"), L(f"prop.laptop.{i}")]
 
-# "catch" one-shots played when the tool changes: the prop is tossed up
-FIRST_PROP = {
-    "run": "prop.terminal.1", "edit": "prop.pencil", "read": "prop.page.1", "search": "prop.magnifier",
-    "web": "prop.globe.1", "agent": "prop.mini_crab.1", "mcp": "prop.puzzle", "plan": "prop.clipboard",
-    "other": "prop.gear.1",
+
+anim("work.run", [
+    F(130, crab(rh=None, edx=1, front=laptop(1) + [L("hand.r.type")])),
+    F(130, crab(rh=None, edx=1, front=laptop(2) + [L("hand.r.type", 0, 1)])),
+    F(130, crab(rh=None, edx=1, dy=1, front=laptop(2) + [L("hand.r.type")])),
+    F(130, crab(rh=None, edx=1, front=laptop(3) + [L("hand.r.type", 0, 1)])),
+])
+anim("work.edit", walk([[L("prop.pencil")], [L("prop.pencil", 1, 1)], [L("prop.pencil")], [L("prop.pencil", -1, 1)]]))
+anim("work.read", [
+    F(600, crab(rh="up", eyes="eyes.up", front=[L("prop.page.1")])),
+    F(600, crab(rh="up", eyes="eyes.up", dy=1, front=[L("prop.page.1", 0, 1)])),
+    F(130, crab(rh="up", eyes="eyes.closed", front=[L("prop.page.2")])),
+    F(600, crab(rh="up", eyes="eyes.up", front=[L("prop.page.2")])),
+    F(600, crab(rh="up", eyes="eyes.up", dy=1, front=[L("prop.page.1", 0, 1)])),
+])
+anim("work.search", walk([[L("prop.magnifier", -1, 0)], [L("prop.magnifier", 0, -1)],
+                          [L("prop.magnifier", 1, 0)], [L("prop.magnifier", 0, 1)]], edx=0))
+anim("work.web", walk([[L("prop.globe.1")], [L("prop.globe.2")], [L("prop.globe.1")], [L("prop.globe.2")]]))
+anim("work.mcp", walk([[L("prop.puzzle")], [L("prop.puzzle", 0, -1)], [L("prop.puzzle")], [L("prop.puzzle", 0, 1)]]))
+anim("work.plan", [
+    F(500, crab(rh="up", edx=1, front=[L("prop.clipboard")])),
+    F(500, crab(rh="up", edx=1, dy=1, front=[L("prop.clipboard", 0, 1)])),
+    F(500, crab(rh="up", edx=1, front=[L("prop.clipboard.check")])),
+    F(500, crab(rh="up", edx=1, dy=1, front=[L("prop.clipboard.check", 0, 1)])),
+])
+anim("work.other", walk([[L("prop.gear.1")], [L("prop.gear.2")], [L("prop.gear.1")], [L("prop.gear.2")]]))
+anim("work.agent", walk([[L("prop.mini_crab.1")], [L("prop.mini_crab.2", 0, -1)],
+                         [L("prop.mini_crab.1")], [L("prop.mini_crab.2", 0, -1)]]))
+
+# "catch" one-shots when the tool changes: the prop is tossed up and caught
+CATCH = {
+    "run": (laptop(1), None),
+    "edit": ([L("prop.pencil")], "up"),
+    "read": ([L("prop.page.1")], "up"),
+    "search": ([L("prop.magnifier")], "up"),
+    "web": ([L("prop.globe.1")], "up"),
+    "agent": ([L("prop.mini_crab.1")], "up"),
+    "mcp": ([L("prop.puzzle")], "up"),
+    "plan": ([L("prop.clipboard")], "up"),
+    "other": ([L("prop.gear.1")], "up"),
 }
-for kind, prop in FIRST_PROP.items():
-    rc = "claw.r.tap" if kind == "run" else "claw.r.hold"
-    if kind in ("run", "agent"):
-        toss = [(0, -2), (0, -1), (0, 0)]
-    else:
-        toss = [(0, -4), (0, -2), (0, 0)]
-    anim(f"work.{kind}.catch", [
-        F(90, crab(rc="claw.r.up", eye_dx=1, eye_dy=-1, front=[L(prop, *toss[0])])),
-        F(90, crab(rc="claw.r.up", eye_dx=1, eye_dy=-1, front=[L(prop, *toss[1])])),
-        F(110, crab(rc=rc, body="body.squash", eye_dy=1, eye_dx=1, lc_d=(0, 1), front=[L(prop, *toss[2])])),
-    ], loop=False)
+for kind, (props, rh) in CATCH.items():
+    frames = []
+    for k, (oy, ms) in enumerate([(-3, 90), (-1, 90), (0, 110)]):
+        layers = [[n, x, y + oy] for n, x, y in props]
+        frames.append(F(ms, crab(rh=rh, edx=1, eyes="eyes.up" if k < 2 else "eyes.open",
+                                 dy=1 if k == 2 else 0, front=layers)))
+    anim(f"work.{kind}.catch", frames, loop=False)
 
 ACTIVITY_ANIMATIONS = {
     "read": "work.read", "edit": "work.edit", "run": "work.run", "search": "work.search", "web": "work.web",
@@ -457,13 +364,16 @@ MOOD_ANIMATIONS = {
 used = {c for p in PARTS.values() for r in p["rows"] for c in r if c != "."}
 missing = used - PALETTE.keys()
 assert not missing, f"undefined palette chars: {missing}"
+for name, p in PARTS.items():
+    assert p["x"] >= 0 and p["y"] >= 0, f"{name}: off canvas at {p['x']},{p['y']}"
+    assert p["x"] + len(p["rows"][0]) <= W and p["y"] + len(p["rows"]) <= H, f"{name}: off canvas"
 for name, a in ANIMS.items():
     for f in a["frames"]:
         for layer in f["layers"]:
             assert layer[0] in PARTS, f"{name}: unknown part {layer[0]}"
 
 sheet = {
-    "version": 1,
+    "version": 2,
     "width": W,
     "height": H,
     "palette": PALETTE,
@@ -476,7 +386,6 @@ sheet = {
         "leave_sleeping": "wake",
         "activity_change": "work.{kind}.catch",
     },
-    "menu_bar": {"animation": "idle", "frame": 0, "hide": ["fx.shadow", "eyes.open"]},
 }
 
 out = os.path.join(os.path.dirname(__file__), "..", "assets", "crab", "crab.json")
@@ -484,13 +393,11 @@ os.makedirs(os.path.dirname(out), exist_ok=True)
 
 
 def dump(v, indent=0):
-    """JSON with one sprite row / one frame layer list per line (diff-friendly)."""
+    """JSON with one sprite row / one frame's layer list per line (diff-friendly)."""
     pad = "  " * indent
     if isinstance(v, dict):
         items = [f'{pad}  {json.dumps(k)}: {dump(x, indent + 1).lstrip()}' for k, x in v.items()]
         return pad + "{\n" + ",\n".join(items) + "\n" + pad + "}"
-    if isinstance(v, list) and v and all(isinstance(x, (str, int)) for x in v) and any(isinstance(x, int) for x in v):
-        return pad + json.dumps(v)
     if isinstance(v, list) and v and all(isinstance(x, list) for x in v):
         return pad + "[" + ", ".join(json.dumps(x) for x in v) + "]"
     if isinstance(v, list) and v and all(isinstance(x, str) for x in v):

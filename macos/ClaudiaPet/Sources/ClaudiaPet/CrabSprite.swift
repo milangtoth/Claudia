@@ -146,26 +146,27 @@ final class SpriteSheet {
         }
     }
 
-    /// Template image for the menu bar: the idle crab's silhouette.
-    func menuBarImage() -> NSImage {
-        let frame = animations["idle"]?.frames.first
-        let skip: Set<String> = ["fx.shadow", "fx.shadow.small"]
-        let img = NSImage(size: NSSize(width: width, height: height), flipped: true) { _ in
-            guard let frame else { return true }
-            NSColor.black.setFill()
-            for layer in frame.layers where !skip.contains(layer.part) {
-                guard let part = self.parts[layer.part] else { continue }
-                if layer.part.hasPrefix("eyes.") {
-                    // punch the eyes out so the silhouette has a face
-                    for p in part.pixels {
-                        NSRect(x: p.x + layer.dx, y: p.y + layer.dy, width: 1, height: 1).fill(using: .clear)
-                    }
-                    continue
-                }
-                for p in part.pixels {
-                    NSRect(x: p.x + layer.dx, y: p.y + layer.dy, width: 1, height: 1).fill()
-                }
+    /// Template image for the menu bar: the idle crab's silhouette, cropped
+    /// to the crab and scaled to menu-bar height, with the eyes punched out.
+    func menuBarImage(height: CGFloat = 16) -> NSImage {
+        let layers = (animations["idle"]?.frames.first?.layers ?? []).filter { !$0.part.hasPrefix("fx.") }
+        var cells: [(x: Int, y: Int, eye: Bool)] = []
+        for layer in layers {
+            guard let part = parts[layer.part] else { continue }
+            for p in part.pixels { cells.append((p.x + layer.dx, p.y + layer.dy, layer.part.hasPrefix("eyes."))) }
+        }
+        guard let minX = cells.map(\.x).min(), let maxX = cells.map(\.x).max(),
+              let minY = cells.map(\.y).min(), let maxY = cells.map(\.y).max() else { return NSImage() }
+        let w = maxX - minX + 1, h = maxY - minY + 1
+        let size = NSSize(width: height * CGFloat(w) / CGFloat(h), height: height)
+        let img = NSImage(size: size, flipped: true) { rect in
+            let k = rect.height / CGFloat(h)
+            func cell(_ c: (x: Int, y: Int, eye: Bool)) -> NSRect {
+                NSRect(x: CGFloat(c.x - minX) * k, y: CGFloat(c.y - minY) * k, width: k, height: k)
             }
+            NSColor.black.setFill()
+            for c in cells where !c.eye { cell(c).fill() }
+            for c in cells where c.eye { cell(c).fill(using: .clear) }
             return true
         }
         img.isTemplate = true

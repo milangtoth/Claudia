@@ -18,6 +18,12 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin"
 cp "$SWIFT_BIN" "$APP/Contents/MacOS/Claudia"
 cp "$ROOT/target/release/claudiad" "$ROOT/target/release/claudia-hook" "$APP/Contents/Resources/bin/"
 cp "$ROOT/assets/crab/crab.json" "$APP/Contents/Resources/crab.json"
+
+echo "▸ app icon"
+ICONTMP="$(mktemp -d)"
+swift "$ROOT/tools/make_app_icon.swift" "$ROOT/assets/crab/crab.json" "$ICONTMP/AppIcon.iconset" >/dev/null
+iconutil -c icns "$ICONTMP/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
+rm -rf "$ICONTMP"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -27,6 +33,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>Claudia</string>
   <key>CFBundleIdentifier</key><string>dev.claudia.pet</string>
   <key>CFBundleExecutable</key><string>Claudia</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>1</string>

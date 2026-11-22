@@ -61,6 +61,7 @@ crates/claudia-hook      tiny shim Claude Code runs per hook event; never blocks
 macos/ClaudiaPet         SwiftUI/AppKit frontend (floating NSPanel, sprite crab, prompt cards)
 assets/crab/crab.json    the crab's pixel art and animations, shared by every frontend
 tools/make_crab_sprites.py  source of truth for the art: edit it, then rerun it to regenerate crab.json
+tools/make_app_icon.swift   renders the app icon from crab.json (build-app.sh runs it)
 ```
 
 Everything except `macos/` is portable Rust. A Windows or Linux pet only needs

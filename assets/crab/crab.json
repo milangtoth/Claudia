@@ -245,6 +245,14 @@
         "k.k.......k.k"
       ]
     },
+    "eyes.down": {
+      "x": 7,
+      "y": 17,
+      "rows": [
+        "kk........kk",
+        "kk........kk"
+      ]
+    },
     "fx.bang": {
       "x": 12,
       "y": 4,
@@ -315,6 +323,26 @@
       "y": 8,
       "rows": [
         "d"
+      ]
+    },
+    "fx.battery.0": {
+      "x": 10,
+      "y": 9,
+      "rows": [
+        "aaaaaa.",
+        "a....aa",
+        "a....aa",
+        "aaaaaa."
+      ]
+    },
+    "fx.battery.1": {
+      "x": 10,
+      "y": 9,
+      "rows": [
+        "aaaaaa.",
+        "ar...aa",
+        "ar...aa",
+        "aaaaaa."
       ]
     },
     "fx.confetti.1": {
@@ -781,6 +809,39 @@
         }
       ]
     },
+    "usage_exhausted": {
+      "loop": true,
+      "frames": [
+        {
+          "ms": 700,
+          "layers": [["leg.1", 5, 0], ["leg.1", 9, 0], ["leg.1", 15, 0], ["leg.1", 19, 0], ["body", 0, 3], ["hand.l.droop", 0, 3], ["hand.r.droop", 0, 3], ["eyes.down", 0, 3], ["fx.battery.1", 0, 0]]
+        },
+        {
+          "ms": 700,
+          "layers": [["leg.1", 5, 0], ["leg.1", 9, 0], ["leg.1", 15, 0], ["leg.1", 19, 0], ["body", 0, 3], ["hand.l.droop", 0, 3], ["hand.r.droop", 0, 3], ["eyes.down", 0, 3], ["fx.battery.0", 0, 0]]
+        },
+        {
+          "ms": 700,
+          "layers": [["leg.1", 5, 0], ["leg.1", 9, 0], ["leg.1", 15, 0], ["leg.1", 19, 0], ["body", 0, 3], ["hand.l.droop", 0, 3], ["hand.r.droop", 0, 3], ["eyes.down", 0, 3], ["fx.battery.1", 0, 0]]
+        },
+        {
+          "ms": 700,
+          "layers": [["leg.1", 5, 0], ["leg.1", 9, 0], ["leg.1", 15, 0], ["leg.1", 19, 0], ["body", 0, 3], ["hand.l.droop", 0, 3], ["hand.r.droop", 0, 3], ["eyes.down", 0, 3], ["fx.battery.0", 0, 0]]
+        },
+        {
+          "ms": 500,
+          "layers": [["leg.2", 5, 0], ["leg.2", 9, 0], ["leg.2", 15, 0], ["leg.2", 19, 0], ["body", 0, 2], ["hand.l.droop", 0, 2], ["hand.r.droop", 0, 2], ["eyes.down", 0, 2], ["fx.battery.1", 0, 0]]
+        },
+        {
+          "ms": 160,
+          "layers": [["leg.2", 5, 0], ["leg.2", 9, 0], ["leg.2", 15, 0], ["leg.2", 19, 0], ["body", 0, 2], ["hand.l.droop", 0, 2], ["hand.r.droop", 0, 2], ["eyes.closed", 0, 2], ["fx.battery.1", 0, 0]]
+        },
+        {
+          "ms": 700,
+          "layers": [["leg.1", 5, 0], ["leg.1", 9, 0], ["leg.1", 15, 0], ["leg.1", 19, 0], ["body", 0, 3], ["hand.l.droop", 0, 3], ["hand.r.droop", 0, 3], ["eyes.down", 0, 3], ["fx.battery.0", 0, 0]]
+        }
+      ]
+    },
     "work.run": {
       "loop": true,
       "frames": [
@@ -1149,6 +1210,9 @@
     "plan": "work.plan",
     "ask": "work.other",
     "other": "work.other"
+  },
+  "states": {
+    "usage_exhausted": "usage_exhausted"
   },
   "transitions": {
     "enter_needs_input": "surprise",

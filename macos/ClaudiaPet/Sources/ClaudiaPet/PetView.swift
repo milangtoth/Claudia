@@ -37,7 +37,8 @@ struct PetView: View {
                     .zIndex(1)
             }
             DragHandle(onClick: onCrabClick) {
-                CrabView(mood: store.displayMood, activityKind: s.focus?.activity?.kind)
+                CrabView(mood: store.displayMood, activityKind: s.focus?.activity?.kind,
+                         exhausted: store.showsExhausted)
                     .opacity(s.dnd ? 0.55 : 1)
             }
             .background(HitRegion(id: "crab"))
@@ -76,12 +77,13 @@ struct PetView: View {
     private var bubbleSpacing: CGFloat {
         guard store.topPrompt == nil, !store.expanded else { return 6 }
         let sheet = SpriteSheet.shared
-        let name = sheet.animationName(mood: store.displayMood, activity: store.state.focus?.activity?.kind)
+        let name = sheet.animationName(mood: store.displayMood, activity: store.state.focus?.activity?.kind,
+                                       exhausted: store.showsExhausted)
         return 6 - CGFloat(sheet.emptyRowsAbove(name)) * 4
     }
 
     private var showBubble: Bool {
-        if hover { return true }
+        if hover || store.showsExhausted { return true }
         switch store.displayMood {
         case .sleeping, .idle: return false
         default: return true
@@ -89,12 +91,47 @@ struct PetView: View {
     }
 }
 
+/// As wide as its content, up to `maxWidth`, and as tall as the content is
+/// when wrapped at that width. (A plain `.frame(maxWidth:)` inside the
+/// panel's `.fixedSize()` reports the one-line height: the panel was then
+/// sized for one line, the text wrapped to two, and the extra line pushed
+/// the crab down out of the window.)
+struct CappedWidth: Layout {
+    let maxWidth: CGFloat
+
+    private func width(_ proposal: ProposedViewSize, _ subviews: Subviews) -> CGFloat {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return min(ideal, maxWidth, proposal.width ?? .infinity)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let w = width(proposal, subviews)
+        let h = subviews.map { $0.sizeThatFits(ProposedViewSize(width: w, height: nil)).height }.max() ?? 0
+        return CGSize(width: w, height: h)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for v in subviews {
+            v.place(at: bounds.origin, anchor: .topLeading,
+                    proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+        }
+    }
+}
+
 struct StatusBubble: View {
     @EnvironmentObject var store: PetStore
     let hover: Bool
+    static let maxWidth: CGFloat = 300
 
     var body: some View {
         let s = store.state
+        CappedWidth(maxWidth: Self.maxWidth - 24) { content(s) }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.regularMaterial)
+                .shadow(color: .black.opacity(0.2), radius: 6, y: 2))
+    }
+
+    private func content(_ s: StateSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Text(store.connected ? s.headline : "Looking for Claudia daemon…")
@@ -111,14 +148,17 @@ struct StatusBubble: View {
             if s.mood == .done, let msg = s.focus?.lastMessage {
                 Text(msg).font(.caption).foregroundStyle(.secondary).lineLimit(4)
             }
+            if store.showsExhausted, let e = s.usage?.exhausted {
+                Text(e.resetDate.map { "Resets \(UsageFormat.reset($0))" }
+                     ?? (e.autoResume ? "Claude resumes when the limit resets" : "Waiting for the limit to reset"))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if let u = s.usage, u.hasPercentages {
+                Text(UsageFormat.summary(u)).font(.caption).foregroundStyle(.secondary)
+            }
             if s.dnd {
                 Text("Do Not Disturb — prompts go to the Claude app").font(.caption2).foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .frame(maxWidth: 300, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.regularMaterial)
-            .shadow(color: .black.opacity(0.2), radius: 6, y: 2))
     }
 }
 

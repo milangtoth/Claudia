@@ -98,6 +98,7 @@ two_eyes("eyes.closed", ["kk"], oy=1)
 two_eyes("eyes.up", ["kk", "kk"], ox=1, oy=-1)
 two_eyes("eyes.happy", [".kk.", "k..k"], ox=-1)
 two_eyes("eyes.x", ["k.k", ".k.", "k.k"], oy=-1)
+two_eyes("eyes.down", ["kk", "kk"], oy=1)
 
 # ─────────────────────────── effects ───────────────────────────
 part("fx.bang", 12, -4, ["kk", "kk", "kk", "kk", "..", "kk"])
@@ -114,6 +115,9 @@ for n in (1, 2, 3):
 part("fx.z", 21, -1, ["zz", "zz"])
 part("fx.cloud", 8, -5, ["..ccc.cc..", ".cccccccc.", "cccccccccc"])
 part("fx.drop", 0, 0, ["d"])
+# empty battery; .1 shows a last red sliver (it blinks)
+part("fx.battery.0", 10, 1, ["aaaaaa.", "a....aa", "a....aa", "aaaaaa."])
+part("fx.battery.1", 10, 1, ["aaaaaa.", "ar...aa", "ar...aa", "aaaaaa."])
 
 CONFETTI = [
     [(2, -4, "r"), (8, -6, "b"), (17, -5, "y"), (22, -3, "g"), (12, -2, "q")],
@@ -280,6 +284,23 @@ anim("wake", [
     F(120, crab(eyes="eyes.closed")),
 ], loop=False)
 
+# usage exhausted: slumped low, hands hanging, eyes down, under an empty
+# battery whose last red sliver blinks; now and then a sigh and a blink.
+# Not sleeping (eyes open, no z) and not error (no cloud, no x eyes).
+def spent(dy, battery, eyes="eyes.down"):
+    return crab(eyes=eyes, lh="droop", rh="droop", dy=dy, front=[L(f"fx.battery.{battery}")])
+
+
+anim("usage_exhausted", [
+    F(700, spent(3, 1)),
+    F(700, spent(3, 0)),
+    F(700, spent(3, 1)),
+    F(700, spent(3, 0)),
+    F(500, spent(2, 1)),
+    F(160, spent(2, 1, "eyes.closed")),
+    F(700, spent(3, 0)),
+])
+
 # working: walk/lean cycle with a prop held up in the right hand
 WALK_LEGS = [
     ["leg.4", "legup.3", "leg.4", "legup.3"],
@@ -381,6 +402,8 @@ sheet = {
     "animations": ANIMS,
     "moods": MOOD_ANIMATIONS,
     "activities": ACTIVITY_ANIMATIONS,
+    # Looks the frontend derives itself rather than from the wire mood.
+    "states": {"usage_exhausted": "usage_exhausted"},
     "transitions": {
         "enter_needs_input": "surprise",
         "leave_sleeping": "wake",

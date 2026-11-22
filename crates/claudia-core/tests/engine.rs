@@ -170,7 +170,7 @@ fn multiple_sessions_prioritise_needs_input() {
 #[test]
 fn stale_work_and_error_expire() {
     let mut e = engine();
-    e.handle_hook(&ev("StopFailure", json!({"error":"rate_limit"})), 0, true);
+    e.handle_hook(&ev("StopFailure", json!({"error":"server_error"})), 0, true);
     assert_eq!(e.snapshot().mood, Mood::Error);
     e.tick(10_001);
     assert_eq!(e.snapshot().mood, Mood::Idle);
@@ -197,4 +197,173 @@ fn back_to_back_tools_never_blip_to_thinking() {
     e.handle_hook(&ev("PostToolUse", bash), 2_000, true);
     e.tick(3_500);
     assert_eq!(e.snapshot().mood, Mood::Thinking);
+}
+
+fn statusline(five: f64, five_reset: u64, seven: f64) -> serde_json::Value {
+    json!({"rate_limits":{
+        "five_hour":{"used_percentage":five,"resets_at":five_reset},
+        "seven_day":{"used_percentage":seven,"resets_at":2_000_000}
+    }})
+}
+
+#[test]
+fn rate_limit_is_exhaustion_not_error() {
+    let mut e = engine();
+    e.handle_hook(&ev("UserPromptSubmit", json!({})), 0, true);
+    e.handle_hook(&ev("StopFailure", json!({"error":"rate_limit"})), 1_000, true);
+    let s = e.snapshot();
+    assert_eq!(s.mood, Mood::Idle, "no rain cloud");
+    let x = s.usage.exhausted.expect("exhausted");
+    assert_eq!(x.limit, "unknown");
+    assert!(x.auto_resume);
+    assert_eq!(s.headline, "Claude usage limit reached");
+
+    // A statusline run right after, with older lower numbers, keeps it.
+    e.update_usage(&statusline(97.0, 9_000, 40.0), 1_100);
+    assert!(e.snapshot().usage.exhausted.is_some());
+
+    // Auto-resume clears it.
+    e.handle_hook(&ev("Notification", json!({"notification_type":"quota_auto_resume_fired"})), 2_000, true);
+    assert!(e.snapshot().usage.exhausted.is_none());
+}
+
+#[test]
+fn exhaustion_clears_on_activity_reset_and_timeout() {
+    // Activity.
+    let mut e = engine();
+    e.handle_hook(&ev("StopFailure", json!({"error":"rate_limit"})), 0, true);
+    e.handle_hook(&ev("Notification", json!({"notification_type":"quota_auto_resume_disabled"})), 10, true);
+    assert!(!e.snapshot().usage.exhausted.unwrap().auto_resume);
+    e.handle_hook(&ev("PostToolUse", json!({"tool_name":"Read","tool_input":{}})), 20, true);
+    assert!(e.snapshot().usage.exhausted.is_none());
+
+    // Known reset time (from a full window): clears when it passes.
+    let mut e = engine();
+    e.update_usage(&statusline(100.0, 50, 30.0), 0);
+    e.handle_hook(&ev("StopFailure", json!({"error":"rate_limit"})), 1_000, true);
+    let x = e.snapshot().usage.exhausted.unwrap();
+    assert_eq!((x.limit.as_str(), x.resets_at), ("five_hour", Some(50)));
+    e.tick(49_000);
+    assert!(e.snapshot().usage.exhausted.is_some());
+    assert!(e.tick(50_000));
+    let u = e.snapshot().usage;
+    assert!(u.exhausted.is_none());
+    assert_eq!(u.five_hour.unwrap().used_percent, 0.0, "window reset");
+
+    // Unknown reset: dropped after five hours at most.
+    let mut e = engine();
+    e.handle_hook(&ev("StopFailure", json!({"error":"rate_limit"})), 0, true);
+    e.tick(5 * 3_600_000 - 1);
+    assert!(e.snapshot().usage.exhausted.is_some());
+    e.tick(5 * 3_600_000);
+    assert!(e.snapshot().usage.exhausted.is_none());
+}
+
+#[test]
+fn statusline_reports_usage_and_its_own_exhaustion() {
+    let mut e = engine();
+    assert!(e.update_usage(&statusline(41.5, 9_000, 12.0), 0));
+    let u = e.snapshot().usage;
+    assert_eq!(u.five_hour.as_ref().unwrap().used_percent, 41.5);
+    assert_eq!(u.seven_day.as_ref().unwrap().resets_at, Some(2_000_000));
+    assert!(u.spend.is_none() && u.exhausted.is_none());
+    // Same numbers again: nothing to publish.
+    assert!(!e.update_usage(&statusline(41.5, 9_000, 12.0), 500));
+    // No rate_limits (API key users): ignored.
+    assert!(!e.update_usage(&json!({"model":{}}), 600));
+
+    // A full window is exhaustion; dropping below 100% clears it again.
+    e.update_usage(&statusline(100.0, 9_000, 50.0), 1_000);
+    assert_eq!(e.snapshot().usage.exhausted.unwrap().limit, "five_hour");
+    e.update_usage(&statusline(3.0, 27_000, 50.0), 2_000);
+    assert!(e.snapshot().usage.exhausted.is_none());
+}
+
+#[test]
+fn needs_input_headline_wins_over_exhaustion() {
+    let mut e = engine();
+    e.handle_hook(&ev("StopFailure", json!({"error":"rate_limit"})), 0, true);
+    e.handle_hook(&ev("PermissionRequest", json!({"tool_name":"Bash","tool_input":{"command":"ls"}})), 10, true);
+    let s = e.snapshot();
+    assert_eq!(s.mood, Mood::NeedsInput);
+    assert!(s.headline.starts_with("Needs your OK"));
+}
+
+/// Trimmed copy of Claude Code's `~/.claude.json` usage cache.
+fn claude_json(fetched_ms: u64, five: f64, five_reset: &str) -> serde_json::Value {
+    json!({
+        "numStartups": 12,
+        "cachedUsageUtilization": {
+            "fetchedAtMs": fetched_ms,
+            "accountUuid": "00000000-0000-0000-0000-000000000000",
+            "utilization": {
+                "five_hour": {"utilization": five, "resets_at": five_reset, "limit_dollars": null},
+                "seven_day": {"utilization": 41, "resets_at": "2026-11-25T21:00:00.672510+00:00"},
+                "seven_day_opus": null,
+                "extra_usage": {"is_enabled": false, "utilization": null}
+            }
+        }
+    })
+}
+
+#[test]
+fn rfc3339_times() {
+    use claudia_core::parse_rfc3339;
+    assert_eq!(parse_rfc3339("1970-01-01T00:00:00Z"), Some(0));
+    assert_eq!(parse_rfc3339("2026-11-23T00:40:00.672490+00:00"), Some(1_795_394_400));
+    assert_eq!(parse_rfc3339("2026-11-23T01:40:00+01:00"), Some(1_795_394_400));
+    assert_eq!(parse_rfc3339("2024-02-29T12:00:00Z"), Some(1_709_208_000));
+    for bad in ["", "yesterday", "2026-13-01T00:00:00Z", "2026-11-23 00:40", "2026-11-23T00:40:00+0100"] {
+        assert_eq!(parse_rfc3339(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn claude_code_cache_supplies_usage() {
+    let mut e = engine();
+    let now = 1_795_390_000_000; // before both resets
+    assert!(e.update_usage_from_claude_code(&claude_json(now - 60_000, 66.0, "2026-11-23T00:40:00.672490+00:00"), now));
+    let u = e.snapshot().usage;
+    assert_eq!(u.source.as_deref(), Some("claude_code"));
+    assert_eq!(u.updated_at_ms, now - 60_000);
+    assert_eq!(u.five_hour.unwrap(), UsageWindow { used_percent: 66.0, resets_at: Some(1_795_394_400) });
+    assert_eq!(u.seven_day.unwrap().used_percent, 41.0);
+    assert!(u.spend.is_none() && u.exhausted.is_none());
+
+    // The same cache again: nothing new.
+    assert!(!e.update_usage_from_claude_code(&claude_json(now - 60_000, 66.0, "2026-11-23T00:40:00Z"), now));
+    // No cache, or an unexpected shape: ignored.
+    assert!(!e.update_usage_from_claude_code(&json!({"numStartups": 1}), now));
+    assert!(!e.update_usage_from_claude_code(&json!({"cachedUsageUtilization": {"fetchedAtMs": now}}), now));
+}
+
+#[test]
+fn newest_usage_source_wins() {
+    let mut e = engine();
+    let now = 1_795_390_000_000;
+    // A fresh statusline reading...
+    e.update_usage(&statusline(70.0, 1_795_394_400, 42.0), now);
+    // ...is not replaced by an older cache.
+    assert!(!e.update_usage_from_claude_code(&claude_json(now - 5_000, 66.0, "2026-11-23T00:40:00Z"), now));
+    assert_eq!(e.snapshot().usage.five_hour.unwrap().used_percent, 70.0);
+    // A newer cache does replace it.
+    assert!(e.update_usage_from_claude_code(&claude_json(now + 5_000, 72.0, "2026-11-23T00:40:00Z"), now + 6_000));
+    let u = e.snapshot().usage;
+    assert_eq!((u.five_hour.unwrap().used_percent, u.source.as_deref()), (72.0, Some("claude_code")));
+}
+
+#[test]
+fn cache_at_the_limit_and_stale_resets() {
+    let mut e = engine();
+    let now = 1_795_390_000_000;
+    e.update_usage_from_claude_code(&claude_json(now, 100.0, "2026-11-23T00:40:00Z"), now);
+    let x = e.snapshot().usage.exhausted.expect("exhausted at 100%");
+    assert_eq!((x.limit.as_str(), x.resets_at), ("five_hour", Some(1_795_394_400)));
+    // An old reading whose window already reset counts as empty.
+    let mut e = engine();
+    let later = 1_795_400_000_000; // after the 5-hour reset
+    e.update_usage_from_claude_code(&claude_json(later - 7_200_000, 100.0, "2026-11-23T00:40:00Z"), later);
+    let u = e.snapshot().usage;
+    assert_eq!(u.five_hour.unwrap().used_percent, 0.0);
+    assert!(u.exhausted.is_none());
 }

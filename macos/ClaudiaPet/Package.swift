@@ -9,6 +9,11 @@ let package = Package(
             name: "ClaudiaPet",
             path: "Sources/ClaudiaPet",
             linkerSettings: [.linkedFramework("Carbon")]
-        )
+        ),
+        .testTarget(
+            name: "ClaudiaPetTests",
+            dependencies: ["ClaudiaPet"],
+            path: "Tests/ClaudiaPetTests"
+        ),
     ]
 )

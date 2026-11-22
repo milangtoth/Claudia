@@ -14,6 +14,7 @@ export class SpriteSheet {
     this.moods = json.moods || {};
     this.activities = json.activities || {};
     this.transitions = json.transitions || {};
+    this.states = json.states || {};
     this.parts = {};
     for (const [name, p] of Object.entries(json.parts)) {
       const pixels = [];
@@ -36,8 +37,10 @@ export class SpriteSheet {
     }
   }
 
-  /** Loop animation for a mood (+ activity while working). */
+  /** Loop animation for a mood (+ activity while working). A key of
+   *  `states` (e.g. "usage_exhausted") works as a mood too. */
   animationName(mood, activity) {
+    if (this.states[mood] && this.animations[this.states[mood]]) return this.states[mood];
     if (mood === "working" && activity && this.animations[this.activities[activity]]) {
       return this.activities[activity];
     }

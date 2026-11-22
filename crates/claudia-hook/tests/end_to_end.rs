@@ -64,6 +64,11 @@ async fn hook_round_trip() {
         token: TOKEN.into(),
         engine: EngineConfig::default(),
         event_log: None,
+        watch_config: None,
+        event_log_path: None,
+        force_log: false,
+        claude_json: None,
+        usage_from_claude_code: false,
     })
     .await
     .unwrap();

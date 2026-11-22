@@ -83,3 +83,16 @@ fn every_mood_and_activity_has_an_animation() {
         assert!(anims.contains_key(&catch), "missing one-shot {catch}");
     }
 }
+
+#[test]
+fn frontend_states_have_looping_animations() {
+    let s = sheet();
+    let anims = s["animations"].as_object().unwrap();
+    let states = s["states"].as_object().expect("states map");
+    assert!(states.contains_key("usage_exhausted"));
+    for (k, a) in states {
+        let a = a.as_str().unwrap();
+        assert!(anims.contains_key(a), "state {k} → missing {a}");
+        assert!(anims[a]["loop"].as_bool().unwrap(), "state animation {a} must loop");
+    }
+}

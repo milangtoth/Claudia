@@ -31,6 +31,28 @@ pub struct Options {
     pub engine: EngineConfig,
     /// Append raw hook payloads here (debug).
     pub event_log: Option<std::path::PathBuf>,
+    /// Re-read this config file when it changes: logging and interception
+    /// apply live; a port change stops the daemon so it restarts on the new
+    /// ports (the app relaunches it).
+    pub watch_config: Option<std::path::PathBuf>,
+    /// Where events go when `log_events` is turned on by a reload.
+    pub event_log_path: Option<std::path::PathBuf>,
+    /// Keep logging regardless of config (CLAUDIA_LOG_EVENTS).
+    pub force_log: bool,
+    /// Claude Code's ~/.claude.json, read for its usage cache when it
+    /// changes. `None` turns this off.
+    pub claude_json: Option<std::path::PathBuf>,
+    /// Start with that reading on (config `usage_from_claude_code`).
+    pub usage_from_claude_code: bool,
+}
+
+/// Why [`Server::run`] returned.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Stop {
+    /// The configured ports changed; start again to listen on them.
+    PortsChanged,
+    /// A frontend asked the daemon to stop.
+    Requested,
 }
 
 fn now_ms() -> u64 {
@@ -43,7 +65,18 @@ struct Shared {
     tx: broadcast::Sender<String>,
     frontends: AtomicUsize,
     token: String,
-    log: Option<Mutex<std::fs::File>>,
+    log: Mutex<Option<std::fs::File>>,
+    stop: Mutex<Option<oneshot::Sender<Stop>>>,
+}
+
+impl Shared {
+    /// Hand waiting prompts back to Claude, then stop the server.
+    fn stop(&self, why: Stop) {
+        self.release_all();
+        if let Some(tx) = self.stop.lock().unwrap().take() {
+            let _ = tx.send(why);
+        }
+    }
 }
 
 impl Shared {
@@ -97,6 +130,91 @@ pub struct Server {
     ws: TcpListener,
     hook: TcpListener,
     shared: Arc<Shared>,
+    watch: Option<Watch>,
+    claude_cache: Option<ClaudeCache>,
+}
+
+/// Follows Claude Code's ~/.claude.json for its usage cache.
+struct ClaudeCache {
+    path: std::path::PathBuf,
+    mtime: Option<SystemTime>,
+    enabled: bool,
+}
+
+impl ClaudeCache {
+    /// Read the file if it changed (or reading was just turned on). Returns
+    /// true if the usage changed.
+    fn check(&mut self, s: &Shared, enabled: bool) -> bool {
+        if enabled != self.enabled {
+            self.enabled = enabled;
+            self.mtime = None;
+            if !enabled {
+                return s.engine.lock().unwrap().clear_usage_source("claude_code");
+            }
+        }
+        if !self.enabled {
+            return false;
+        }
+        let now = modified(&self.path);
+        if now.is_none() || now == self.mtime {
+            return false;
+        }
+        self.mtime = now;
+        // The file also holds Claude Code's other state; only the usage
+        // cache is looked at. A half-written file just waits for the next.
+        let Ok(text) = std::fs::read_to_string(&self.path) else { return false };
+        let Ok(v) = serde_json::from_str::<Value>(&text) else { return false };
+        s.engine.lock().unwrap().update_usage_from_claude_code(&v, now_ms())
+    }
+}
+
+struct Watch {
+    path: std::path::PathBuf,
+    mtime: Option<SystemTime>,
+    log_path: Option<std::path::PathBuf>,
+    force_log: bool,
+    /// Latest `usage_from_claude_code` from the config.
+    claude_cache_on: bool,
+}
+
+fn modified(path: &std::path::Path) -> Option<SystemTime> {
+    std::fs::metadata(path).and_then(|m| m.modified()).ok()
+}
+
+impl Watch {
+    /// Apply a changed config. Returns true when the ports changed.
+    fn check(&mut self, s: &Shared, ws_port: u16, hook_port: u16) -> bool {
+        let now = modified(&self.path);
+        if now == self.mtime {
+            return false;
+        }
+        self.mtime = now;
+        let cfg = match crate::paths::read_config(&self.path) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("claudiad: ignoring config change: {e}");
+                return false;
+            }
+        };
+        if cfg.ws_port() != ws_port || cfg.hook_port() != hook_port {
+            eprintln!("claudiad: ports changed, restarting");
+            return true;
+        }
+        s.engine.lock().unwrap().config.intercept_pretooluse_prompts = cfg.intercept_pretooluse_prompts;
+        self.claude_cache_on = cfg.usage_from_claude_code();
+        let want_log = cfg.log_events || self.force_log;
+        let mut log = s.log.lock().unwrap();
+        match (want_log, log.is_some(), &self.log_path) {
+            (true, false, Some(p)) => match crate::paths::create_private_file(p) {
+                Ok(f) => *log = Some(f),
+                Err(e) => eprintln!("claudiad: cannot open event log: {e}"),
+            },
+            (false, true, _) => *log = None,
+            _ => {}
+        }
+        eprintln!("claudiad: config reloaded");
+        false
+    }
 }
 
 impl Server {
@@ -104,7 +222,7 @@ impl Server {
         let ws = TcpListener::bind(("127.0.0.1", opts.ws_port)).await?;
         let hook = TcpListener::bind(("127.0.0.1", opts.hook_port)).await?;
         let log = match &opts.event_log {
-            Some(p) => Some(Mutex::new(crate::paths::create_private_file(p)?)),
+            Some(p) => Some(crate::paths::create_private_file(p)?),
             None => None,
         };
         let (tx, _) = broadcast::channel(256);
@@ -119,21 +237,47 @@ impl Server {
                 tx,
                 frontends: AtomicUsize::new(0),
                 token: opts.token,
-                log,
+                log: Mutex::new(log),
+                stop: Mutex::new(None),
+            }),
+            watch: opts.watch_config.map(|path| Watch {
+                mtime: modified(&path),
+                path,
+                log_path: opts.event_log_path,
+                force_log: opts.force_log,
+                claude_cache_on: opts.usage_from_claude_code,
+            }),
+            claude_cache: opts.claude_json.map(|path| ClaudeCache {
+                path,
+                mtime: None,
+                enabled: opts.usage_from_claude_code,
             }),
         })
     }
 
-    pub async fn run(self) -> std::io::Result<()> {
+    pub async fn run(self) -> std::io::Result<Stop> {
         let shared = self.shared.clone();
+        let (stop_tx, stop_rx) = oneshot::channel::<Stop>();
+        *shared.stop.lock().unwrap() = Some(stop_tx);
 
-        // Clock: sleep / stale transitions.
+        // Clock: sleep / stale transitions, config reload.
         let s = shared.clone();
+        let mut watch = self.watch;
+        let mut claude_cache = self.claude_cache;
+        let (ws_port, hook_port) = (self.ws_addr.port(), self.hook_addr.port());
         tokio::spawn(async move {
             let mut iv = tokio::time::interval(Duration::from_secs(1));
             loop {
                 iv.tick().await;
-                let changed = s.engine.lock().unwrap().tick(now_ms());
+                if watch.as_mut().is_some_and(|w| w.check(&s, ws_port, hook_port)) {
+                    s.stop(Stop::PortsChanged);
+                    return;
+                }
+                let mut changed = s.engine.lock().unwrap().tick(now_ms());
+                if let Some(c) = claude_cache.as_mut() {
+                    let on = watch.as_ref().map_or(c.enabled, |w| w.claude_cache_on);
+                    changed |= c.check(&s, on);
+                }
                 if changed {
                     s.publish();
                 }
@@ -156,7 +300,16 @@ impl Server {
             .route("/health", get(health))
             .route("/ws", get(ws_upgrade))
             .with_state(shared);
-        axum::serve(self.ws, app).await
+        // Not a graceful shutdown: open WebSockets would hold it forever.
+        // The caller exits right after, closing every connection.
+        tokio::select! {
+            r = axum::serve(self.ws, app) => r.map(|_| Stop::PortsChanged),
+            stop = stop_rx => match stop {
+                Ok(why) => Ok(why),
+                // The sender lives in `shared` until a stop is sent.
+                Err(_) => std::future::pending().await,
+            },
+        }
     }
 }
 
@@ -177,10 +330,16 @@ async fn handle_hook(s: Arc<Shared>, stream: TcpStream) {
     if !s.token_ok(&req.token) {
         return;
     }
-    if let Some(log) = &s.log {
-        if let Ok(mut f) = log.lock() {
-            let _ = writeln!(f, "{}", json!({ "at_ms": now_ms(), "payload": req.payload }));
+    if req.kind == HookKind::Statusline {
+        // Fire-and-forget: the shim doesn't wait for a reply.
+        let changed = s.engine.lock().unwrap().update_usage(&req.payload, now_ms());
+        if changed {
+            s.publish();
         }
+        return;
+    }
+    if let Some(f) = s.log.lock().unwrap().as_mut() {
+        let _ = writeln!(f, "{}", json!({ "at_ms": now_ms(), "payload": req.payload }));
     }
 
     let can_hold = s.frontends.load(Ordering::SeqCst) > 0;
@@ -312,6 +471,10 @@ async fn frontend(s: Arc<Shared>, socket: WebSocket) {
             ClientMsg::SetDnd { on } => {
                 s.engine.lock().unwrap().set_dnd(on);
                 s.publish();
+            }
+            ClientMsg::Shutdown => {
+                eprintln!("claudiad: stopping (asked by a frontend)");
+                s.stop(Stop::Requested);
             }
         }
     }

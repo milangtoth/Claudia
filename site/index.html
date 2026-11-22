@@ -3,11 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Claudia — a desktop crab for Claude Code</title>
-  <meta name="description" content="A pixel crab that floats above your windows, shows what Claude Code is doing, and lets you answer its prompts without switching apps.">
-  <meta property="og:title" content="Claudia — a desktop crab for Claude Code">
-  <meta property="og:description" content="A pixel crab that shows what Claude Code is doing and answers its prompts without switching apps.">
+  <title>Claudia</title>
+  <meta name="description" content="A pixel crab that sits on your Mac's screen, shows what Claude Code is doing, and lets you answer its questions without switching apps.">
+  <link rel="canonical" href="https://claudia.milantoth.dev/">
+  <meta property="og:title" content="Claudia">
+  <meta property="og:description" content="A pixel crab that shows what Claude Code is doing. Answer Claude's questions right from the crab.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://claudia.milantoth.dev/">
+  <meta property="og:image" content="https://claudia.milantoth.dev/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Claudia, a row of orange pixel crabs: asleep, editing, running a command, thinking, celebrating and out of usage.">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#F5F1E8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1A1917" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -27,7 +34,11 @@
       <nav aria-label="Sections">
         <a href="#moods">Moods</a>
         <a href="#prompts">Prompts</a>
+        <a href="#usage">Usage</a>
         <a href="#how">How it works</a>
+        <a class="nav-icon" href="https://github.com/milangtoth/Claudia" aria-label="Claudia on GitHub" title="GitHub">
+          <svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        </a>
         <a class="btn btn-small" href="#install">Install</a>
       </nav>
     </div>
@@ -38,18 +49,18 @@
     <section class="hero" id="top">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow">A desktop pet for Claude Code · macOS</p>
-          <h1>A tiny crab that keeps an eye on Claude for you.</h1>
+          <p class="eyebrow">For Claude Code on macOS</p>
+          <h1>A little crab that watches Claude for you.</h1>
           <p class="lede">
-            Claudia floats above all your windows and acts out what Claude Code is doing:
-            reading, editing, running, thinking. When Claude needs you, the crab
-            shows the prompt right there, and your answer goes straight back to Claude.
+            Claudia sits in the corner of your screen, on top of everything else.
+            It acts out whatever Claude Code is doing, and when Claude has a question,
+            the crab asks you. Answer there and Claude carries on.
           </p>
           <div class="cta">
             <a class="btn" href="#install">Install Claudia</a>
-            <a class="btn btn-ghost" href="#moods">See every mood</a>
+            <a class="btn btn-ghost" href="#moods">See the moods</a>
           </div>
-          <p class="fine">Free and open source · Rust + SwiftUI · macOS 14 or later</p>
+          <p class="fine">Free and open source. Built with Rust and SwiftUI. Needs macOS 14 or later.</p>
         </div>
 
         <figure class="stage" id="stage" aria-label="Interactive demo of Claudia">
@@ -99,6 +110,7 @@
               <button class="chip" data-mood="needs_input">Needs you</button>
               <button class="chip" data-mood="done">Done</button>
               <button class="chip" data-mood="error">Failed</button>
+              <button class="chip" data-mood="usage_exhausted">Out of usage</button>
               <button class="chip chip-replay" id="replay">↻ Replay demo</button>
             </div>
           </figcaption>
@@ -110,26 +122,27 @@
     <section class="section" id="moods">
       <div class="wrap">
         <p class="eyebrow">Moods</p>
-        <h2>Know what Claude is up to from the corner of your eye.</h2>
+        <h2>One look tells you what Claude is doing.</h2>
         <p class="section-lede">
-          Every animation here is the real sprite sheet the app ships,
-          <code>assets/crab/crab.json</code>, drawn live in your browser.
+          These are drawn live from the same sprite file the app uses,
+          <code>assets/crab/crab.json</code>.
         </p>
         <ul class="gallery" id="gallery">
-          <li><canvas class="crab" data-mood="sleeping"></canvas><h3>Asleep</h3><p>No active sessions.</p></li>
-          <li><canvas class="crab" data-mood="thinking"></canvas><h3>Thinking</h3><p>Looking up, thought dots.</p></li>
+          <li><canvas class="crab" data-mood="sleeping"></canvas><h3>Asleep</h3><p>No sessions running.</p></li>
+          <li><canvas class="crab" data-mood="thinking"></canvas><h3>Thinking</h3><p>Claude is working out what to do.</p></li>
           <li><canvas class="crab" data-mood="working" data-activity="read"></canvas><h3>Reading</h3><p>Opening files.</p></li>
-          <li><canvas class="crab" data-mood="working" data-activity="edit"></canvas><h3>Editing</h3><p>Writing changes.</p></li>
-          <li><canvas class="crab" data-mood="working" data-activity="run"></canvas><h3>Running</h3><p>Shell commands.</p></li>
+          <li><canvas class="crab" data-mood="working" data-activity="edit"></canvas><h3>Editing</h3><p>Changing code.</p></li>
+          <li><canvas class="crab" data-mood="working" data-activity="run"></canvas><h3>Running</h3><p>A shell command.</p></li>
           <li><canvas class="crab" data-mood="working" data-activity="search"></canvas><h3>Searching</h3><p>Grep and glob.</p></li>
-          <li><canvas class="crab" data-mood="working" data-activity="web"></canvas><h3>Browsing</h3><p>Web search and fetch.</p></li>
-          <li><canvas class="crab" data-mood="working" data-activity="agent"></canvas><h3>Delegating</h3><p>A subagent is working.</p></li>
-          <li><canvas class="crab" data-mood="working" data-activity="mcp"></canvas><h3>Using tools</h3><p>MCP servers.</p></li>
-          <li><canvas class="crab" data-mood="working" data-activity="plan"></canvas><h3>Planning</h3><p>Drafting a plan.</p></li>
-          <li><canvas class="crab" data-mood="compacting"></canvas><h3>Compacting</h3><p>Tidying up context.</p></li>
-          <li><canvas class="crab" data-mood="needs_input"></canvas><h3>Needs you</h3><p>Bouncing “!”.</p></li>
-          <li><canvas class="crab" data-mood="done"></canvas><h3>Done</h3><p>Claws up, ready for review.</p></li>
-          <li><canvas class="crab" data-mood="error"></canvas><h3>Something failed</h3><p>Dizzy.</p></li>
+          <li><canvas class="crab" data-mood="working" data-activity="web"></canvas><h3>Browsing</h3><p>Web search or fetch.</p></li>
+          <li><canvas class="crab" data-mood="working" data-activity="agent"></canvas><h3>Delegating</h3><p>A subagent is on it.</p></li>
+          <li><canvas class="crab" data-mood="working" data-activity="mcp"></canvas><h3>Using tools</h3><p>An MCP server.</p></li>
+          <li><canvas class="crab" data-mood="working" data-activity="plan"></canvas><h3>Planning</h3><p>Writing up a plan.</p></li>
+          <li><canvas class="crab" data-mood="compacting"></canvas><h3>Compacting</h3><p>Making room in the context.</p></li>
+          <li><canvas class="crab" data-mood="needs_input"></canvas><h3>Needs you</h3><p>Jumps up and down.</p></li>
+          <li><canvas class="crab" data-mood="done"></canvas><h3>Done</h3><p>Finished, over to you.</p></li>
+          <li><canvas class="crab" data-mood="error"></canvas><h3>Failed</h3><p>Something went wrong.</p></li>
+          <li><canvas class="crab" data-mood="usage_exhausted"></canvas><h3>Out of usage</h3><p>Plan limit hit. Waits for the reset.</p></li>
         </ul>
       </div>
     </section>
@@ -139,106 +152,138 @@
       <div class="wrap split">
         <div>
           <p class="eyebrow">Prompts</p>
-          <h2>Answer Claude without switching windows.</h2>
+          <h2>Answer Claude without leaving what you’re doing.</h2>
           <p class="section-lede">
-            When Claude asks for something, the crab shows the same choices the
-            Claude app does. Whichever you answer first wins, and the other one
-            steps aside.
+            The crab shows the same choices as the Claude app. Answer in either
+            place. Whichever you use first counts.
           </p>
           <ul class="features">
             <li>
               <h3>Permission requests</h3>
-              <p>Yes, Yes and don’t ask again, or No with feedback for Claude.</p>
+              <p>Yes, yes and don’t ask again, or no with a note for Claude.</p>
             </li>
             <li>
               <h3>Questions</h3>
-              <p>Single choice, multiple choice, or type your own answer with “Other”.</p>
+              <p>Pick one, pick several, or type your own answer.</p>
             </li>
             <li>
-              <h3>Plan approval</h3>
-              <p>Read Claude’s plan and approve it, or send it back.</p>
+              <h3>Plans</h3>
+              <p>Read the plan, then approve it or send it back with changes.</p>
             </li>
           </ul>
         </div>
         <div class="keys-panel">
-          <h3>Keyboard first</h3>
+          <h3>Keyboard</h3>
           <dl class="keys">
-            <div><dt><kbd>⌥</kbd><kbd>⌘</kbd><kbd>C</kbd></dt><dd>Focus the top card from any app</dd></div>
-            <div><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Pick an option</dd></div>
+            <div><dt><kbd>⌥</kbd><kbd>⌘</kbd><kbd>C</kbd></dt><dd>Jump to the question from any app</dd></div>
+            <div><dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Pick an option</dd></div>
             <div><dt><kbd>Return</kbd></dt><dd>Confirm</dd></div>
-            <div><dt><kbd>Esc</kbd></dt><dd>Deny</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Say no</dd></div>
           </dl>
-          <p class="muted">Focus goes back to the app you were using afterwards.</p>
-          <h3>Also in the menu bar</h3>
+          <p class="muted">You land back in the app you were in.</p>
+          <h3>In the menu bar</h3>
           <ul class="ticks">
-            <li>Hide or show the crab</li>
-            <li>Do Not Disturb: prompts go only to the Claude app</li>
-            <li>Reset position</li>
-            <li>Launch at login</li>
+            <li>Show or hide the crab</li>
+            <li>Do Not Disturb, which sends questions to the Claude app only</li>
+            <li>Settings (<kbd>⌘</kbd><kbd>,</kbd>) for hooks, notifications, usage alerts and start at login</li>
           </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Usage -->
+    <section class="section" id="usage">
+      <div class="wrap split">
+        <div>
+          <p class="eyebrow">Usage</p>
+          <h2>See your plan usage before you run out.</h2>
+          <p class="section-lede">
+            Hover the crab to see how much of your 5-hour and weekly limits
+            you’ve used. Claudia sends a notification at 80% and again at 95%.
+            If you hit the limit, the crab slumps under an empty battery and
+            tells you when it resets.
+          </p>
+          <ul class="features">
+            <li>
+              <h3>Nothing to set up</h3>
+              <p>Claudia reads the usage Claude Code already keeps on your Mac, so it works in the Claude desktop app and in the terminal.</p>
+            </li>
+            <li>
+              <h3>Live in the terminal, if you like</h3>
+              <p>Claudia can also sit in front of Claude Code’s statusline for updates after every reply. Your own statusline looks the same, and turning it off puts it back exactly.</p>
+            </li>
+            <li>
+              <h3>Quiet when you want</h3>
+              <p>Change the levels in Settings. Do Not Disturb holds the notifications.</p>
+            </li>
+          </ul>
+        </div>
+        <div class="usage-crab">
+          <canvas class="crab" data-mood="usage_exhausted" role="img" aria-label="The crab slumped under an empty battery"></canvas>
+          <div class="bubble usage-bubble">Claude usage limit reached<br><span class="muted">Resets 15:40</span></div>
         </div>
       </div>
     </section>
 
     <!-- How it works -->
-    <section class="section" id="how">
+    <section class="section section-alt" id="how">
       <div class="wrap">
         <p class="eyebrow">How it works</p>
-        <h2>Small, local pieces held together with hooks.</h2>
+        <h2>A few small programs and Claude Code’s hooks.</h2>
         <ol class="flow" aria-label="How events flow from Claude Code to the crab">
           <li>
             <span class="flow-name">Claude Code</span>
-            <span class="flow-desc">Runs a hook on every event: tool use, permission request, stop.</span>
+            <span class="flow-desc">Runs a hook whenever something happens: a tool call, a permission request, the end of a turn.</span>
           </li>
           <li>
             <span class="flow-name"><code>claudia-hook</code></span>
-            <span class="flow-desc">A tiny shim that forwards the event and never blocks Claude.</span>
+            <span class="flow-desc">Passes the event along. It never holds Claude up.</span>
           </li>
           <li>
             <span class="flow-name"><code>claudiad</code></span>
-            <span class="flow-desc">A Rust daemon that turns events into moods and keeps the prompt queue.</span>
+            <span class="flow-desc">A Rust daemon that works out the crab’s mood and keeps the list of open questions.</span>
           </li>
           <li>
             <span class="flow-name">The crab</span>
-            <span class="flow-desc">A SwiftUI pet that listens over a local WebSocket and sends your answers back.</span>
+            <span class="flow-desc">The SwiftUI app. It talks to the daemon over a local WebSocket and sends your answers back.</span>
           </li>
         </ol>
         <p class="section-lede">
-          Everything except the macOS frontend is portable Rust. A Windows or Linux
-          pet only needs a new frontend that speaks the documented protocol.
+          Only the Mac app is Mac-specific. The rest is Rust that also builds on
+          Windows and Linux, so another version mostly needs a new front end.
         </p>
       </div>
     </section>
 
     <!-- Safety -->
-    <section class="section section-alt" id="safety">
+    <section class="section" id="safety">
       <div class="wrap">
         <p class="eyebrow">Safety</p>
-        <h2>It never says yes on its own.</h2>
+        <h2>Claudia never says yes for you.</h2>
         <ul class="safety">
-          <li><h3>You approve everything</h3><p>Every allow comes from your click or keypress.</p></li>
-          <li><h3>Your rules still apply</h3><p>Claude Code still checks your deny and ask rules after a hook allows something.</p></li>
-          <li><h3>Local only</h3><p>Sockets bind to <code>127.0.0.1</code> and need the token in <code>~/.claudia/token</code>.</p></li>
-          <li><h3>Fails quietly</h3><p>If the pet isn’t running, the hook exits silently and Claude behaves normally.</p></li>
-          <li><h3>Nothing gets stuck</h3><p>Quitting the pet hands any open prompts back to the Claude app.</p></li>
-          <li><h3>Easy to undo</h3><p>The installer backs up your settings, and <code>uninstall-hooks</code> removes everything.</p></li>
+          <li><h3>You decide</h3><p>Nothing is allowed unless you click or press a key.</p></li>
+          <li><h3>Your rules still count</h3><p>Claude Code still applies your deny and ask rules after Claudia allows something.</p></li>
+          <li><h3>Stays on your Mac</h3><p>Everything talks over <code>127.0.0.1</code> with a token from <code>~/.claudia/token</code>.</p></li>
+          <li><h3>Out of the way when off</h3><p>If Claudia isn’t running, the hook exits straight away and Claude works as usual.</p></li>
+          <li><h3>No stuck questions</h3><p>Quit Claudia and any open question goes back to the Claude app.</p></li>
+          <li><h3>Easy to remove</h3><p>Your settings are backed up first, and Settings has an uninstall button.</p></li>
         </ul>
       </div>
     </section>
 
     <!-- Install -->
-    <section class="section" id="install">
+    <section class="section section-alt" id="install">
       <div class="wrap install">
         <div>
           <p class="eyebrow">Install</p>
-          <h2>Download it, open it, hook it up.</h2>
+          <h2>Three steps.</h2>
           <p class="section-lede">
-            For macOS 14 or later, on Apple Silicon and Intel. Works with the
-            Claude Code CLI and the Code tab in the Claude desktop app.
+            Runs on macOS 14 or later, on Apple Silicon and Intel Macs. Works
+            with the Claude Code CLI and the Code tab in the Claude desktop app.
           </p>
           <p>
             <a class="btn" id="download-link" href="https://github.com/milangtoth/Claudia/releases/latest">Download Claudia</a>
-            <a class="btn btn-ghost" id="repo-link" href="https://github.com/milangtoth/Claudia">View the source on GitHub</a>
+            <a class="btn btn-ghost" id="repo-link" href="https://github.com/milangtoth/Claudia">Source on GitHub</a>
           </p>
         </div>
         <ol class="steps">
@@ -246,20 +291,20 @@
             <h3>Download and unzip</h3>
             <p>Get <strong>Claudia-x.y.z-macos.zip</strong> from the
               <a href="https://github.com/milangtoth/Claudia/releases/latest">latest release</a>,
-              unzip it, and move <strong>Claudia.app</strong> to your Applications folder.</p>
+              unzip it, and drag <strong>Claudia.app</strong> into Applications.</p>
           </li>
           <li>
             <h3>Open it</h3>
-            <p>Claudia isn’t notarized by Apple yet, so macOS blocks it the first time.
-              Open <strong>System Settings → Privacy &amp; Security</strong> and click
-              <strong>Open Anyway</strong>. You only do this once. Or, from a terminal:</p>
+            <p>Claudia isn’t notarized by Apple yet, so macOS stops it the first time.
+              Go to <strong>System Settings → Privacy &amp; Security</strong> and click
+              <strong>Open Anyway</strong>. You only need to do this once. Or run this in Terminal:</p>
             <div class="code"><pre><code>xattr -dr com.apple.quarantine /Applications/Claudia.app
 open /Applications/Claudia.app</code></pre><button class="copy" type="button">Copy</button></div>
           </li>
           <li>
-            <h3>Install the Claude Code hooks</h3>
-            <p>Choose <strong>Install Claude Code Hooks…</strong> from the crab’s menu-bar icon.</p>
-            <p class="muted">Your existing <code>~/.claude/settings.json</code> is kept and backed up. Claude picks up the hooks automatically.</p>
+            <h3>Follow the setup assistant</h3>
+            <p>It opens on first launch and connects Claudia to Claude Code. Notifications and start at login are optional.</p>
+            <p class="muted">Your <code>~/.claude/settings.json</code> is kept and backed up. Claude sessions pick up the change on their own.</p>
           </li>
         </ol>
       </div>
@@ -269,7 +314,7 @@ open /Applications/Claudia.app</code></pre><button class="copy" type="button">Co
   <footer class="footer">
     <div class="wrap footer-inner">
       <span class="brand"><canvas class="crab brand-crab" data-mood="sleeping" aria-hidden="true"></canvas>Claudia</span>
-      <p class="muted">An independent open-source project under the <a href="https://github.com/milangtoth/Claudia/blob/main/LICENSE">MIT License</a>. Not made by or affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.</p>
+      <p class="muted">An independent open-source project, <a href="https://github.com/milangtoth/Claudia/blob/main/LICENSE">MIT licensed</a>. Not made by or affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.</p>
     </div>
   </footer>
 </body>

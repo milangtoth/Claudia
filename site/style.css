@@ -105,7 +105,9 @@ canvas.crab { image-rendering: pixelated; image-rendering: crisp-edges; display:
 .nav nav { display: flex; align-items: center; gap: 22px; }
 .nav nav a:not(.btn) { color: var(--ink-2); text-decoration: none; font-size: 0.95rem; }
 .nav nav a:not(.btn):hover { color: var(--ink); }
-@media (max-width: 720px) { .nav nav a:not(.btn) { display: none; } }
+.nav nav a.nav-icon { display: inline-flex; color: var(--ink-2); }
+.nav nav a.nav-icon:hover { color: var(--ink); }
+@media (max-width: 720px) { .nav nav a:not(.btn):not(.nav-icon) { display: none; } }
 
 /* Hero */
 .hero { padding: clamp(40px, 7vw, 88px) 0 clamp(56px, 8vw, 104px); }
@@ -299,3 +301,13 @@ canvas.crab { image-rendering: pixelated; image-rendering: crisp-edges; display:
 .footer { border-top: 1px solid var(--line); padding: 28px 0 40px; }
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .footer p { font-size: 0.86rem; }
+
+/* Usage section: the tired crab with its bubble. */
+.usage-crab {
+  display: flex; flex-direction: column-reverse; align-items: center; gap: 10px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 40px 26px 34px;
+}
+.usage-crab canvas.crab { width: 156px; }
+.usage-bubble { text-align: center; line-height: 1.45; }
+.usage-bubble .muted { font-weight: 450; }

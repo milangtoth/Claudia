@@ -4,13 +4,15 @@ import SwiftUI
 struct CrabView: View {
     let mood: Mood
     let activityKind: String?
+    /// Claude is out of usage (the caller already gave needs-input priority).
+    var exhausted = false
     var scale: CGFloat = 4
 
     @State private var queue: [String] = []
     @State private var started = Date()
 
     private var sheet: SpriteSheet { .shared }
-    private var target: String { sheet.animationName(mood: mood, activity: activityKind) }
+    private var target: String { sheet.animationName(mood: mood, activity: activityKind, exhausted: exhausted) }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
@@ -23,9 +25,10 @@ struct CrabView: View {
             }
         }
         .frame(width: CGFloat(sheet.width) * scale, height: CGFloat(sheet.height) * scale)
-        .onChange(of: StateKey(mood: mood, activity: activityKind)) { old, new in
-            let next = sheet.animationName(mood: new.mood, activity: new.activity)
-            if let oneShot = sheet.transition(from: (old.mood, old.activity), to: (new.mood, new.activity)) {
+        .onChange(of: StateKey(mood: mood, activity: activityKind, exhausted: exhausted)) { old, new in
+            let next = sheet.animationName(mood: new.mood, activity: new.activity, exhausted: new.exhausted)
+            if !new.exhausted,
+               let oneShot = sheet.transition(from: (old.mood, old.activity), to: (new.mood, new.activity)) {
                 queue = [oneShot, next]
             } else {
                 queue = [next]
@@ -38,6 +41,7 @@ struct CrabView: View {
     private struct StateKey: Equatable {
         let mood: Mood
         let activity: String?
+        let exhausted: Bool
     }
 }
 

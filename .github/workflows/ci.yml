@@ -19,3 +19,22 @@ jobs:
         run: cargo test --workspace
       - name: Build the macOS app
         run: swift build --package-path macos/ClaudiaPet
+      - name: Swift tests
+        run: ./macos/test.sh
+
+  # Only the backend is cross-platform so far: keep it building, and keep
+  # the pure engine and protocol tested, on Linux and Windows.
+  backend:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Check the workspace
+        run: cargo check --workspace --all-targets
+      - name: Engine and protocol tests
+        run: cargo test -p claudia-core -p claudia-protocol

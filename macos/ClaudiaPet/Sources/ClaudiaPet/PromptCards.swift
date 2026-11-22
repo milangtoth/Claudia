@@ -299,6 +299,43 @@ struct QuestionCard: View {
 
     var body: some View {
         CardChrome(prompt: prompt, queueCount: queueCount) {
+            // Many or long questions scroll, so the card never runs off
+            // the screen; the header and buttons stay put.
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 10) { questionList }
+            }
+            .frame(maxHeight: Self.maxListHeight)
+            .fixedSize(horizontal: false, vertical: true)
+            if !single {
+                HStack {
+                    Spacer()
+                    Button("Submit answers") { submit() }
+                        .buttonStyle(.borderedProminent)
+                        .tint(claudeOrange)
+                        .disabled(!complete)
+                }
+            }
+        }
+        .onChange(of: store.keyTick) { _, _ in
+            guard let q = questions.first(where: { answer(for: $0).isEmpty }) ?? questions.first else { return }
+            switch store.lastKey {
+            case let .number(n) where n >= 1 && n <= q.options.count: toggle(q, q.options[n - 1].label)
+            case let .number(n) where n == q.options.count + 1: otherOpen.insert(q.question)
+            case .confirm: if complete { submit() }
+            case .cancel: store.client.release(prompt.id)
+            default: break
+            }
+        }
+    }
+
+    /// Room for the questions: the screen minus the crab, the card's own
+    /// header and buttons, and the panel margins.
+    static var maxListHeight: CGFloat {
+        let screen = NSScreen.main?.visibleFrame.height ?? 800
+        return max(200, screen - 330)
+    }
+
+    @ViewBuilder private var questionList: some View {
             ForEach(Array(questions.enumerated()), id: \.offset) { _, q in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
@@ -335,26 +372,6 @@ struct QuestionCard: View {
                     }
                 }
             }
-            if !single {
-                HStack {
-                    Spacer()
-                    Button("Submit answers") { submit() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(claudeOrange)
-                        .disabled(!complete)
-                }
-            }
-        }
-        .onChange(of: store.keyTick) { _, _ in
-            guard let q = questions.first(where: { answer(for: $0).isEmpty }) ?? questions.first else { return }
-            switch store.lastKey {
-            case let .number(n) where n >= 1 && n <= q.options.count: toggle(q, q.options[n - 1].label)
-            case let .number(n) where n == q.options.count + 1: otherOpen.insert(q.question)
-            case .confirm: if complete { submit() }
-            case .cancel: store.client.release(prompt.id)
-            default: break
-            }
-        }
     }
 
     private func toggle(_ q: Question, _ label: String) {

@@ -29,7 +29,9 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Test
-        run: cargo test --workspace
+        run: |
+          cargo test --workspace
+          ./macos/test.sh
 
       - name: Build universal app
         run: ./macos/build-app.sh --release

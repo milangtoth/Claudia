@@ -4,6 +4,41 @@ All notable changes to Claudia are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-11-22
+
+### Added
+- Settings window (menu bar → Settings…, ⌘,) with General, Claude Code, Usage
+  and About tabs: hooks, daemon status and restart, connection repair, ports,
+  event logging, notifications, prompt sound and launch at login, all applied
+  without restarting.
+- A setup assistant on first launch (rerun it from Settings → About).
+- Usage awareness: your plan's 5-hour and 7-day usage in the bubble, menu and
+  Settings, with alerts at 80% and 95% (configurable, silent during Do Not
+  Disturb). Claudia reads the usage Claude Code caches in `~/.claude.json`,
+  which works in the desktop app too, and optionally a statusline wrapper for
+  live updates in terminal sessions (your own statusline keeps working and is
+  restored exactly when you turn it off).
+- A tired, empty-battery crab when Claude stops on a usage limit, with the
+  reset time when known.
+- `claudiad config` (including `usage_from_claude_code`), `claudiad status --json`, `claudiad --version`,
+  `claudiad install-statusline` and `uninstall-statusline`.
+- The daemon picks up `config.json` changes while running; a port change
+  restarts it on the new ports.
+- Swift tests, and CI checks of the backend on Linux and Windows.
+- [docs/platforms.md](docs/platforms.md): what a Windows or Linux frontend needs.
+
+### Fixed
+- The crab no longer drops and gets its legs cut off when the status bubble
+  wraps onto two lines: the panel is now sized for the wrapped text.
+- Long question sets no longer run off the screen: the questions scroll, and
+  the card's header and buttons stay in view.
+
+### Changed
+- A usage-limit stop no longer shows the error crab.
+- Hook installation moved from the menu into Settings and the setup assistant.
+- Protocol version 2 (adds usage, the statusline message and `shutdown`;
+  version 1 apps and shims still work).
+
 ## [0.1.1] - 2026-11-22
 
 ### Fixed
@@ -46,5 +81,6 @@ First public release.
 - Tested on macOS 26 on Apple Silicon. macOS 14–15 and Intel Macs are
   supported by the build but have not been tested on real hardware yet.
 
+[0.2.0]: https://github.com/milangtoth/Claudia/releases/tag/v0.2.0
 [0.1.1]: https://github.com/milangtoth/Claudia/releases/tag/v0.1.1
 [0.1.0]: https://github.com/milangtoth/Claudia/releases/tag/v0.1.0

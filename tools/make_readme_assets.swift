@@ -111,6 +111,7 @@ let gifs: [(file: String, anims: [String])] = [
     ("crab-needs-input.gif", ["surprise", "needs_input", "needs_input"]),
     ("crab-done.gif", ["done", "done"]),
     ("crab-error.gif", ["error", "error"]),
+    ("crab-out-of-usage.gif", ["usage_exhausted", "usage_exhausted"]),
 ]
 for (file, anims) in gifs {
     var out: [(CGImage, Int)] = []

@@ -64,15 +64,22 @@ final class PetPanel: NSPanel {
     }
 
     private func applyFrame(size: CGSize) {
-        var x = store.anchorLeading ? anchor.x : anchor.x - size.width
-        var y = anchor.y
-        // Keep the whole panel on screen (cards are big).
         let screen = NSScreen.screens.first { $0.frame.contains(anchor) } ?? NSScreen.main
-        if let vf = screen?.visibleFrame {
+        setFrame(Self.frame(anchor: anchor, size: size, leading: store.anchorLeading, visible: screen?.visibleFrame),
+                 display: true)
+    }
+
+    /// Panel frame for content of `size` whose crab corner (bottom-leading
+    /// or bottom-trailing) sits at `anchor`, kept inside `visible` (cards
+    /// are big). Pure, for tests.
+    static func frame(anchor: NSPoint, size: CGSize, leading: Bool, visible: NSRect?) -> NSRect {
+        var x = leading ? anchor.x : anchor.x - size.width
+        var y = anchor.y
+        if let vf = visible {
             x = min(max(x, vf.minX), vf.maxX - size.width)
             y = min(max(y, vf.minY), vf.maxY - size.height)
         }
-        setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+        return NSRect(x: x, y: y, width: size.width, height: size.height)
     }
 
     func didFinishDrag() {

@@ -156,4 +156,13 @@ final class DaemonClient: NSObject, URLSessionWebSocketDelegate {
     func release(_ id: UInt64) { send(["type": "release", "id": id]) }
     func dismiss(_ sessionId: String) { send(["type": "dismiss", "session_id": sessionId]) }
     func setDnd(_ on: Bool) { send(["type": "set_dnd", "on": on]) }
+
+    /// Stop the daemon; the connect loop starts a fresh one. Also used to
+    /// repair a stuck connection, so it works without a live socket too.
+    func restartDaemon() {
+        send(["type": "shutdown"])
+        if let child, child.isRunning { child.terminate() }
+        task?.cancel(with: .goingAway, reason: nil)
+        retryDelay = 0.5
+    }
 }

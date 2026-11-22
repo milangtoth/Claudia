@@ -17,6 +17,8 @@ final class SpriteSheet {
     let moods: [String: String]
     let activities: [String: String]
     let transitions: [String: String]
+    /// Looks the frontend derives itself (e.g. "usage_exhausted").
+    var states: [String: String] = [:]
 
     static let shared: SpriteSheet = {
         for url in candidates() {
@@ -89,11 +91,13 @@ final class SpriteSheet {
         moods = root["moods"] as? [String: String] ?? [:]
         activities = root["activities"] as? [String: String] ?? [:]
         transitions = root["transitions"] as? [String: String] ?? [:]
+        states = root["states"] as? [String: String] ?? [:]
     }
 
     // MARK: choosing animations
 
-    func animationName(mood: Mood, activity: String?) -> String {
+    func animationName(mood: Mood, activity: String?, exhausted: Bool = false) -> String {
+        if exhausted, let n = states["usage_exhausted"], animations[n] != nil { return n }
         if mood == .working, let a = activity, let name = activities[a], animations[name] != nil { return name }
         return moods[mood.rawValue] ?? "idle"
     }

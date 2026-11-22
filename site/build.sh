@@ -6,6 +6,6 @@ set -eu
 cd "$(dirname "$0")"
 rm -rf _site
 mkdir _site
-cp index.html style.css main.js crab.js favicon.svg _headers _site/
+cp index.html style.css main.js crab.js favicon.svg og.png _headers _site/
 cp ../assets/crab/crab.json _site/crab.json
 echo "✓ site ready: $(pwd)/_site"

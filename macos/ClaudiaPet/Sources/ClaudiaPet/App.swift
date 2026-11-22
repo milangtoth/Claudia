@@ -1,6 +1,5 @@
 import AppKit
 import Carbon.HIToolbox
-import ServiceManagement
 import SwiftUI
 import UserNotifications
 
@@ -32,6 +31,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     var mouseMonitors: [Any] = []
     var knownPrompts: Set<UInt64> = []
     var hidden = false
+    lazy var settings: SettingsModel = {
+        let m = SettingsModel(store: store)
+        m.isHidden = { [weak self] in self?.hidden ?? false }
+        m.setHidden = { [weak self] on in
+            guard let self, self.hidden != on else { return }
+            self.toggleHidden()
+        }
+        m.resetPosition = { [weak self] in self?.panel.resetPosition() }
+        m.openSetupAssistant = { [weak self] in self?.showSetupAssistant() }
+        return m
+    }()
+    var settingsWindow: NSWindow?
+    var setupWindow: NSWindow?
+    static let setupDoneKey = "setupAssistantDone"
+    lazy var usageAlerts: UsageAlerts = {
+        let u = UsageAlerts()
+        u.canNotify = { [weak self] in self?.notificationsAvailable ?? false }
+        return u
+    }()
 
     var notificationsAvailable: Bool { Bundle.main.bundleIdentifier != nil }
 
@@ -70,6 +88,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         if notificationsAvailable {
             UNUserNotificationCenter.current().delegate = self
         }
+        Task { await self.firstRun() }
+    }
+
+    /// New users get the setup assistant. Users upgrading from 0.1 who
+    /// already have the hooks skip it (Settings has everything).
+    private func firstRun() async {
+        let d = UserDefaults.standard
+        guard !d.bool(forKey: Self.setupDoneKey) else { return }
+        if let st = await ClaudiadCLI.status(), st.hooks.installed {
+            d.set(true, forKey: Self.setupDoneKey)
+            return
+        }
+        showSetupAssistant()
     }
 
     func applicationWillTerminate(_ note: Notification) {
@@ -83,10 +114,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let fresh = s.prompts.filter { !knownPrompts.contains($0.id) }
         knownPrompts = ids
         store.state = s
+        usageAlerts.process(s.usage, dnd: s.dnd)
         if s.prompts.isEmpty || s.mood != .needsInput { store.expanded = false }
         if s.prompts.isEmpty { panel.giveBackFocus() }
         if let p = fresh.first {
-            NSSound(named: "Tink")?.play()
+            if SettingsModel.promptSoundOn { NSSound(named: "Tink")?.play() }
             if hidden { notify(p) }
         }
         // Content may have appeared/disappeared under a resting cursor.
@@ -198,14 +230,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let status = NSMenuItem(title: store.connected ? store.state.headline : "Daemon not connected", action: nil, keyEquivalent: "")
         status.isEnabled = false
         menu.addItem(status)
+        if let u = store.state.usage {
+            for w in u.windows {
+                let reset = w.resetsAt.map { " · resets \(UsageFormat.reset($0))" } ?? ""
+                let item = NSMenuItem(title: "\(w.label) usage: \(Int(w.percent.rounded()))%\(reset)", action: nil, keyEquivalent: "")
+                item.isEnabled = false
+                menu.addItem(item)
+            }
+        }
         menu.addItem(.separator())
         add(menu, hidden ? "Show Crab" : "Hide Crab", #selector(toggleHidden))
         add(menu, "Do Not Disturb", #selector(toggleDnd)).state = store.state.dnd ? .on : .off
         add(menu, "Reset Position", #selector(resetPosition))
         menu.addItem(.separator())
-        add(menu, "Install Claude Code Hooks…", #selector(installHooks))
-        add(menu, "Uninstall Claude Code Hooks…", #selector(uninstallHooks))
-        add(menu, "Launch at Login", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
+        add(menu, "Settings…", #selector(showSettings), key: ",")
+        add(menu, "Setup Assistant…", #selector(showSetupAssistant))
         menu.addItem(.separator())
         add(menu, "Quit Claudia", #selector(quit), key: "q")
     }
@@ -232,68 +271,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     @objc func resetPosition() { panel.resetPosition() }
     @objc func quit() { NSApp.terminate(nil) }
 
-    @objc func toggleLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
-            else { try SMAppService.mainApp.register() }
-        } catch {
-            alert("Launch at Login failed", "\(error.localizedDescription)\n\nThis only works when Claudia runs as an app bundle (Claudia.app).")
+    // MARK: windows
+
+    @objc func showSettings() {
+        settingsWindow = present(settingsWindow, title: "Claudia Settings") {
+            SettingsView(model: self.settings, store: self.store)
+        }
+        Task { await settings.refresh() }
+    }
+
+    @objc func showSetupAssistant() {
+        setupWindow = present(setupWindow, title: "Welcome to Claudia") {
+            OnboardingView(model: self.settings, store: self.store) { [weak self] in
+                UserDefaults.standard.set(true, forKey: Self.setupDoneKey)
+                self?.setupWindow?.close()
+            }
         }
     }
 
-    @objc func installHooks() {
-        let ok = confirm("Install Claude Code hooks?",
-                         "Claudia will add hooks to ~/.claude/settings.json so it can see what Claude is doing and answer prompts. Your existing settings and hooks are kept, and a backup is saved next to the file.")
-        if ok { runDaemonCommand(["install-hooks"] + hookBinArgs()) }
-    }
-
-    @objc func uninstallHooks() {
-        if confirm("Remove Claudia's hooks?", "Only Claudia's entries are removed from ~/.claude/settings.json.") {
-            runDaemonCommand(["uninstall-hooks"])
-        }
-    }
-
-    private func hookBinArgs() -> [String] {
-        guard let shim = DaemonClient.binary("claudia-hook") else { return [] }
-        return ["--hook-bin", shim.path]
-    }
-
-    private func runDaemonCommand(_ args: [String]) {
-        guard let bin = DaemonClient.binary("claudiad") else {
-            alert("claudiad not found", "Build it with cargo, or run the bundled Claudia.app.")
-            return
-        }
-        let p = Process()
-        let pipe = Pipe()
-        p.executableURL = bin
-        p.arguments = args
-        p.standardOutput = pipe
-        p.standardError = pipe
-        do {
-            try p.run()
-            p.waitUntilExit()
-            let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            alert(p.terminationStatus == 0 ? "Done" : "Failed", out.isEmpty ? "(no output)" : out)
-        } catch {
-            alert("Failed", error.localizedDescription)
-        }
-    }
-
-    private func confirm(_ title: String, _ text: String) -> Bool {
+    /// Show an existing window, or make one hosting `content`. An accessory
+    /// app has to activate itself for its window to come forward.
+    private func present<V: View>(_ existing: NSWindow?, title: String, content: () -> V) -> NSWindow {
         NSApp.activate(ignoringOtherApps: true)
-        let a = NSAlert()
-        a.messageText = title
-        a.informativeText = text
-        a.addButton(withTitle: "Continue")
-        a.addButton(withTitle: "Cancel")
-        return a.runModal() == .alertFirstButtonReturn
-    }
-
-    private func alert(_ title: String, _ text: String) {
-        NSApp.activate(ignoringOtherApps: true)
-        let a = NSAlert()
-        a.messageText = title
-        a.informativeText = text
-        a.runModal()
+        if let w = existing {
+            w.makeKeyAndOrderFront(nil)
+            return w
+        }
+        let w = NSWindow(contentViewController: NSHostingController(rootView: content()))
+        w.title = title
+        w.styleMask = [.titled, .closable, .miniaturizable]
+        w.isReleasedWhenClosed = false
+        w.center()
+        w.makeKeyAndOrderFront(nil)
+        return w
     }
 }

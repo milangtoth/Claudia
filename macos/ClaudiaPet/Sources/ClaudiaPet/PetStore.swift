@@ -45,6 +45,12 @@ final class PetStore: ObservableObject {
         if by == "pet" { celebrateUntil = Date().addingTimeInterval(1.6) }
     }
 
+    /// Claude is stopped by a usage limit and nothing needs the user:
+    /// show the exhausted crab (needs-input still wins).
+    var showsExhausted: Bool {
+        connected && state.usage?.exhausted != nil && state.mood != .needsInput
+    }
+
     /// Mood with local reactions layered on top.
     var displayMood: Mood {
         if !connected { return .sleeping }

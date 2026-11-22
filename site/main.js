@@ -143,8 +143,10 @@ function setupDemo(sheet) {
         run: "Running cargo build",
         done: "Done — ready for review",
         error: "Something failed",
+        usage_exhausted: "Claude usage limit reached",
       }[activity || mood];
       if (mood === "error") line("  ⎿ error: process exited with code 101", "err");
+      if (mood === "usage_exhausted") line("  ⎿ usage limit reached · resets 15:40", "err");
       show(mood, activity || null, text);
     });
   }

@@ -1,0 +1,208 @@
+import SwiftUI
+
+/// Root view: card / bubble stacked above the crab. The panel resizes to
+/// exactly fit this view (see FittingHostingView).
+struct PetView: View {
+    @EnvironmentObject var store: PetStore
+    let onCrabClick: () -> Void
+    @State private var hover = false
+    static let shadowMargin: CGFloat = 22
+
+    var body: some View {
+        let s = store.state
+        VStack(alignment: store.anchorLeading ? .leading : .trailing, spacing: 6) {
+            if let top = store.topPrompt {
+                PromptCard(prompt: top, queueCount: s.prompts.count)
+                    .background(HitRegion(id: "card"))
+                    .id(top.id)
+                    .transition(.scale(scale: 0.9, anchor: store.anchorLeading ? .bottomLeading : .bottomTrailing).combined(with: .opacity))
+            } else if store.expanded {
+                SessionList()
+                    .background(HitRegion(id: "sessions"))
+            } else if showBubble {
+                StatusBubble(hover: hover)
+                    .background(HitRegion(id: "bubble"))
+                    .transition(.opacity)
+            }
+            DragHandle(onClick: onCrabClick) {
+                CrabView(mood: store.displayMood, activityKind: s.focus?.activity?.kind)
+                    .opacity(s.dnd ? 0.55 : 1)
+            }
+            .background(HitRegion(id: "crab"))
+            .onHover { hover = $0 }
+            .help(s.headline)
+        }
+        // Room for card/bubble shadows (radius 10, y 4) to fade out fully.
+        // Transparent margins pass clicks through (see AppDelegate).
+        .padding(PetView.shadowMargin)
+        .fixedSize()
+        .animation(.spring(duration: 0.3), value: store.topPrompt?.id)
+        .animation(.easeInOut(duration: 0.2), value: showBubble)
+    }
+
+    private var showBubble: Bool {
+        if hover { return true }
+        switch store.displayMood {
+        case .sleeping, .idle: return false
+        default: return true
+        }
+    }
+}
+
+struct StatusBubble: View {
+    @EnvironmentObject var store: PetStore
+    let hover: Bool
+
+    var body: some View {
+        let s = store.state
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(store.connected ? s.headline : "Looking for Claudia daemon…")
+                    .font(.callout.weight(.medium))
+                    .lineLimit(2)
+                if s.mood == .done, let f = s.focus {
+                    Button { store.client.dismiss(f.id) } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Dismiss")
+                }
+            }
+            if s.mood == .done, let msg = s.focus?.lastMessage {
+                Text(msg).font(.caption).foregroundStyle(.secondary).lineLimit(4)
+            }
+            if s.dnd {
+                Text("Do Not Disturb — prompts go to the Claude app").font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .frame(maxWidth: 300, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.regularMaterial)
+            .shadow(color: .black.opacity(0.2), radius: 6, y: 2))
+    }
+}
+
+struct SessionList: View {
+    @EnvironmentObject var store: PetStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Claude sessions").font(.headline)
+            if store.state.sessions.isEmpty {
+                Text("No active sessions").font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach(store.state.sessions) { s in
+                HStack(alignment: .top, spacing: 8) {
+                    Circle().fill(color(s.mood)).frame(width: 8, height: 8).padding(.top, 5)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.title ?? s.project).font(.callout.weight(.medium)).lineLimit(1)
+                        Text(line(s)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                    if s.mood == .done {
+                        Button("Clear") { store.client.dismiss(s.id) }.buttonStyle(.link).font(.caption)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 320, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.regularMaterial)
+            .shadow(color: .black.opacity(0.25), radius: 10, y: 4))
+    }
+
+    private func line(_ s: SessionView) -> String {
+        let what: String
+        switch s.mood {
+        case .working: what = s.activity?.text ?? "Working"
+        case .thinking: what = "Thinking…"
+        case .needsInput: what = s.awaitingApp ? "Waiting for you in Claude" : "Needs your answer"
+        case .done: what = s.lastMessage ?? "Done"
+        case .error: what = "Hit an error"
+        case .compacting: what = "Compacting"
+        case .idle: what = "Idle"
+        case .sleeping: what = "Asleep"
+        }
+        return "\(s.project) · \(what)"
+    }
+
+    private func color(_ m: Mood) -> Color {
+        switch m {
+        case .needsInput: return .orange
+        case .working, .thinking, .compacting: return claudeOrange
+        case .done: return .green
+        case .error: return .red
+        case .idle, .sleeping: return .gray
+        }
+    }
+}
+
+/// Lets the user drag the whole panel by the crab, and click it.
+struct DragHandle<Content: View>: NSViewRepresentable {
+    let onClick: () -> Void
+    @ViewBuilder let content: Content
+
+    func makeNSView(context: Context) -> DragHostView<Content> {
+        let v = DragHostView(rootView: content)
+        v.onClick = onClick
+        return v
+    }
+
+    func updateNSView(_ v: DragHostView<Content>, context: Context) {
+        v.rootView = content
+        v.onClick = onClick
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: DragHostView<Content>, context: Context) -> CGSize? {
+        nsView.fittingSize
+    }
+}
+
+final class DragHostView<Content: View>: NSHostingView<Content> {
+    var onClick: (() -> Void)?
+    private var start: NSPoint?
+    private var origin: NSPoint?
+    private var moved = false
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        start = NSEvent.mouseLocation
+        origin = window?.frame.origin
+        moved = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start, let origin, let window else { return }
+        let p = NSEvent.mouseLocation
+        let dx = p.x - start.x, dy = p.y - start.y
+        if abs(dx) + abs(dy) > 3 { moved = true }
+        if moved { window.setFrameOrigin(NSPoint(x: origin.x + dx, y: origin.y + dy)) }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if moved {
+            (window as? PetPanel)?.didFinishDrag()
+        } else {
+            onClick?()
+        }
+        start = nil
+    }
+}
+
+/// Records an interactive element's frame (window coordinates, top-left
+/// origin) so the panel can let clicks fall through everywhere else.
+struct HitRegion: View {
+    let id: String
+    @EnvironmentObject var store: PetStore
+
+    var body: some View {
+        GeometryReader { g in
+            let f = g.frame(in: .global)
+            Color.clear
+                .onAppear { store.hitRegions[id] = f }
+                .onChange(of: f) { _, new in store.hitRegions[id] = new }
+                .onDisappear { store.hitRegions[id] = nil }
+        }
+    }
+}

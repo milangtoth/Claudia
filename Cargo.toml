@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = ["crates/claudia-protocol", "crates/claudia-core", "crates/claudiad", "crates/claudia-hook"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+claudia-protocol = { path = "crates/claudia-protocol" }
+claudia-core = { path = "crates/claudia-core" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

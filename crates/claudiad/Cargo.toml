@@ -1,0 +1,15 @@
+[package]
+name = "claudiad"
+version.workspace = true
+edition.workspace = true
+description = "Claudia daemon: receives Claude Code hooks and serves pet frontends"
+
+[dependencies]
+claudia-protocol.workspace = true
+claudia-core.workspace = true
+serde.workspace = true
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }
+axum = { version = "0.8", features = ["ws"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+getrandom = "0.2"

@@ -8,10 +8,12 @@
 A little pixel crab that lives on top of your windows, shows what Claude is up to,<br>
 and lets you answer Claude's prompts without leaving what you're doing.
 
+[![Download](https://img.shields.io/github/v/release/milangtoth/Claudia?label=download&color=D97757)](https://github.com/milangtoth/Claudia/releases/latest)
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)](#requirements)
 [![Rust](https://img.shields.io/badge/backend-Rust-DEA584?logo=rust&logoColor=white)](crates)
 [![Swift](https://img.shields.io/badge/frontend-SwiftUI-F05138?logo=swift&logoColor=white)](macos/ClaudiaPet)
 [![Claude Code hooks](https://img.shields.io/badge/works%20with-Claude%20Code-D97757)](https://docs.claude.com/en/docs/claude-code/hooks)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 <br>
 
@@ -89,43 +91,57 @@ whichever you answer first wins, and the crab's card disappears.
 
 ## Requirements
 
-- macOS 14 Sonoma or later
+- macOS 14 Sonoma or later, on Apple Silicon or Intel
 - [Claude Code](https://docs.claude.com/en/docs/claude-code): the CLI, or the Code tab in the Claude desktop app
-- To build from source:
-  - [Rust](https://rustup.rs) (stable);
-  - Xcode or the Xcode Command Line Tools (Swift 5.10 or later).
 
 ## Install
 
-**1. Build the app**
+**1. Download**
 
-```bash
-git clone https://github.com/milangtoth/Claudia.git
-cd Claudia
-./macos/build-app.sh
-```
-
-This produces `dist/Claudia.app`. Move it to `/Applications` if you like.
+Get **Claudia-x.y.z-macos.zip** from the
+[latest release](https://github.com/milangtoth/Claudia/releases/latest), unzip
+it, and move **Claudia.app** to your Applications folder.
 
 **2. Open it**
 
+Claudia isn't notarized by Apple yet, so macOS blocks it the first time you
+open it. Open **System Settings → Privacy & Security**, scroll down to the
+message about Claudia, and click **Open Anyway**. You only need to do this once.
+
+<details>
+<summary>Prefer the terminal?</summary>
+
 ```bash
-open dist/Claudia.app
+xattr -dr com.apple.quarantine /Applications/Claudia.app
+open /Applications/Claudia.app
 ```
+
+</details>
 
 The crab appears in the bottom-right corner, and a crab icon appears in the menu bar.
 
 **3. Connect it to Claude Code**
 
-Choose **Install Claude Code Hooks…** from the menu-bar icon, or run:
+Choose **Install Claude Code Hooks…** from the menu-bar icon. This adds
+Claudia's hooks to `~/.claude/settings.json`. It keeps everything already there
+and saves a backup next to it as `settings.json.claudia-bak`. Then start Claude
+on something and watch the crab wake up.
+
+### Build from source
+
+You need [Rust](https://rustup.rs) (stable) and Xcode or the Xcode Command Line
+Tools (Swift 5.10 or later).
 
 ```bash
-dist/Claudia.app/Contents/Resources/bin/claudiad install-hooks
+git clone https://github.com/milangtoth/Claudia.git
+cd Claudia
+./macos/build-app.sh
+open dist/Claudia.app
 ```
 
-This adds Claudia's hooks to `~/.claude/settings.json`. It keeps everything
-already there and saves a backup next to it as `settings.json.claudia-bak`.
-Then start Claude on something and watch the crab wake up.
+`./macos/build-app.sh --release` builds the universal (Apple Silicon and Intel)
+app and the release zip instead. To install the hooks from a terminal, run
+`dist/Claudia.app/Contents/Resources/bin/claudiad install-hooks`.
 
 ## Usage
 
@@ -248,6 +264,10 @@ render only some animations. To refresh the README images, run
 - `"log_events": true` in the config records every hook event Claudia receives.
 
 </details>
+
+## License
+
+[MIT](LICENSE) © 2026 milangtoth
 
 ## Acknowledgements
 

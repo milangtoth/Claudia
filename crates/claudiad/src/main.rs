@@ -132,11 +132,28 @@ fn install_hooks(dry_run: bool, hook_bin: Option<String>) -> Result<(), String> 
         std::fs::copy(&source, &tmp).map_err(|e| format!("copy shim: {e}"))?;
         std::fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
     }
+    clear_quarantine(&target);
     paths::load_or_create_token().map_err(|e| e.to_string())?;
     write_settings(&settings_path, &updated)?;
     println!("Claudia hooks installed in {}", settings_path.display());
     Ok(())
 }
+
+/// A shim copied out of a downloaded (quarantined) app keeps the
+/// com.apple.quarantine attribute, and Gatekeeper would then block it when
+/// Claude Code runs it. The user already approved the app it came from, so
+/// drop the attribute from our copy.
+#[cfg(target_os = "macos")]
+fn clear_quarantine(path: &std::path::Path) {
+    let _ = std::process::Command::new("/usr/bin/xattr")
+        .args(["-d", "com.apple.quarantine"])
+        .arg(path)
+        .stderr(std::process::Stdio::null())
+        .status();
+}
+
+#[cfg(not(target_os = "macos"))]
+fn clear_quarantine(_: &std::path::Path) {}
 
 fn uninstall_hooks(dry_run: bool) -> Result<(), String> {
     let settings_path = paths::claude_settings();

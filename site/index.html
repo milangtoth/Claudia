@@ -231,29 +231,35 @@
       <div class="wrap install">
         <div>
           <p class="eyebrow">Install</p>
-          <h2>Build it, open it, hook it up.</h2>
+          <h2>Download it, open it, hook it up.</h2>
           <p class="section-lede">
-            You need macOS 14 or later, a Rust toolchain, and Xcode or the
-            Command Line Tools for Swift.
+            For macOS 14 or later, on Apple Silicon and Intel. Works with the
+            Claude Code CLI and the Code tab in the Claude desktop app.
           </p>
-          <p><a class="btn btn-ghost" id="repo-link" href="https://github.com/milangtoth/Claudia">View the source on GitHub</a></p>
+          <p>
+            <a class="btn" id="download-link" href="https://github.com/milangtoth/Claudia/releases/latest">Download Claudia</a>
+            <a class="btn btn-ghost" id="repo-link" href="https://github.com/milangtoth/Claudia">View the source on GitHub</a>
+          </p>
         </div>
         <ol class="steps">
           <li>
-            <h3>Get the code and build the app</h3>
-            <div class="code"><pre><code>git clone https://github.com/milangtoth/Claudia.git
-cd Claudia
-./macos/build-app.sh</code></pre><button class="copy" type="button">Copy</button></div>
+            <h3>Download and unzip</h3>
+            <p>Get <strong>Claudia-x.y.z-macos.zip</strong> from the
+              <a href="https://github.com/milangtoth/Claudia/releases/latest">latest release</a>,
+              unzip it, and move <strong>Claudia.app</strong> to your Applications folder.</p>
           </li>
           <li>
             <h3>Open it</h3>
-            <div class="code"><pre><code>open dist/Claudia.app</code></pre><button class="copy" type="button">Copy</button></div>
+            <p>Claudia isn’t notarized by Apple yet, so macOS blocks it the first time.
+              Open <strong>System Settings → Privacy &amp; Security</strong> and click
+              <strong>Open Anyway</strong>. You only do this once. Or, from a terminal:</p>
+            <div class="code"><pre><code>xattr -dr com.apple.quarantine /Applications/Claudia.app
+open /Applications/Claudia.app</code></pre><button class="copy" type="button">Copy</button></div>
           </li>
           <li>
             <h3>Install the Claude Code hooks</h3>
-            <p>Choose <strong>Install Claude Code Hooks…</strong> from the crab’s menu-bar icon, or run:</p>
-            <div class="code"><pre><code>dist/Claudia.app/Contents/Resources/bin/claudiad install-hooks</code></pre><button class="copy" type="button">Copy</button></div>
-            <p class="muted">Your existing <code>~/.claude/settings.json</code> is kept and backed up. New Claude sessions pick up the hooks.</p>
+            <p>Choose <strong>Install Claude Code Hooks…</strong> from the crab’s menu-bar icon.</p>
+            <p class="muted">Your existing <code>~/.claude/settings.json</code> is kept and backed up. Claude picks up the hooks automatically.</p>
           </li>
         </ol>
       </div>
@@ -263,7 +269,7 @@ cd Claudia
   <footer class="footer">
     <div class="wrap footer-inner">
       <span class="brand"><canvas class="crab brand-crab" data-mood="sleeping" aria-hidden="true"></canvas>Claudia</span>
-      <p class="muted">An independent open-source project. Not made by or affiliated with Anthropic.</p>
+      <p class="muted">An independent open-source project under the <a href="https://github.com/milangtoth/Claudia/blob/main/LICENSE">MIT License</a>. Not made by or affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.</p>
     </div>
   </footer>
 </body>

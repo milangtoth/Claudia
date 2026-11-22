@@ -1,110 +1,258 @@
-# Claudia 🦀
+<div align="center">
 
-A desktop pet for Claude Code. A pixel crab in the Claude Code style floats
-above all your windows and reacts to what Claude is doing:
+<img src="docs/images/app-icon.png" width="128" alt="Claudia app icon: an orange pixel crab on a charcoal tile">
 
-| Crab | Meaning |
-|---|---|
-| asleep, Zzz | no active sessions |
-| looking up, thought dots | thinking |
-| scuttling, with a tool badge | reading, editing, running, searching… |
-| bouncing "!" | Claude needs you |
-| claws up, sparkle | done, ready for review |
-| dizzy | something failed |
+# Claudia
 
-When Claude needs input, the crab shows the same prompt as the Claude app and
-sends your answer straight back to Claude, so you never switch windows:
+**A desktop pet for Claude Code.**<br>
+A little pixel crab that lives on top of your windows, shows what Claude is up to,<br>
+and lets you answer Claude's prompts without leaving what you're doing.
 
-- **permission requests:** Yes / Yes, don't ask again / No, with feedback;
-- **AskUserQuestion:** single choice, multiple choice, or "Other";
-- **plan approval** (ExitPlanMode).
+[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)](#requirements)
+[![Rust](https://img.shields.io/badge/backend-Rust-DEA584?logo=rust&logoColor=white)](crates)
+[![Swift](https://img.shields.io/badge/frontend-SwiftUI-F05138?logo=swift&logoColor=white)](macos/ClaudiaPet)
+[![Claude Code hooks](https://img.shields.io/badge/works%20with-Claude%20Code-D97757)](https://docs.claude.com/en/docs/claude-code/hooks)
 
-You can still answer in the Claude app instead. Whichever answers first wins,
-and the crab's card disappears.
+<br>
 
-## Build and run (macOS 14+)
+<img src="docs/images/crab-moods.gif" width="744" alt="The crab idling, thinking, editing with a pencil, asking for input, celebrating and sleeping">
+
+</div>
+
+---
+
+## Why
+
+Claude Code often works away in the background, and then quietly stops to wait
+for you: a permission prompt, a question, a plan to approve. If its window is
+hidden, you don't notice until you go and check.
+
+Claudia sits in the corner of your screen, always on top. You can see at a
+glance whether Claude is thinking, editing, running a command or done, and when
+it needs you the crab hops up with the **same prompt the Claude app shows**.
+Answer right there, and your reply goes straight back to Claude.
+
+## Features
+
+- 🦀 **An animated crab in Claude's own style:** flat pixel art, with a different
+  animation for every state and a prop for every tool.
+- 💬 **Answer prompts from the crab:**
+  - permission requests, including "don't ask again" and "No, with feedback";
+  - Claude's questions, with single or multiple choice and your own "Other" answer;
+  - plan approval.
+- ⌨️ **Keyboard first:** press **⌥⌘C** from any app, pick an option with **1–4**,
+  and your focus goes right back to where you were.
+- 🪟 **Always there, never in the way:** floats above full-screen apps and every
+  Space, and clicks pass straight through the empty space around it.
+- 🧵 **Several sessions at once:** prompts from every Claude session queue up in
+  one place, each labelled with its project.
+- 🔒 **Local and safe:** nothing leaves your Mac, nothing is approved without
+  you, and Claude works exactly as normal if Claudia isn't running.
+
+## Meet the crab
+
+<div align="center">
+<table>
+<tr>
+<td align="center"><img src="docs/images/crab-idle.gif" width="120" alt="Idle crab bobbing and blinking"><br><sub><b>Idle</b></sub></td>
+<td align="center"><img src="docs/images/crab-thinking.gif" width="120" alt="Thinking crab with a thought bubble"><br><sub><b>Thinking</b></sub></td>
+<td align="center"><img src="docs/images/crab-working.gif" width="120" alt="Crab walking with a pencil"><br><sub><b>Editing</b></sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/crab-command.gif" width="120" alt="Crab typing on a tiny laptop"><br><sub><b>Running a command</b></sub></td>
+<td align="center"><img src="docs/images/crab-subagent.gif" width="120" alt="Crab holding up a tiny crab"><br><sub><b>Running a subagent</b></sub></td>
+<td align="center"><img src="docs/images/crab-needs-input.gif" width="120" alt="Crab jumping with an exclamation mark"><br><sub><b>Needs you</b></sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/crab-done.gif" width="120" alt="Crab celebrating with confetti"><br><sub><b>Done</b></sub></td>
+<td align="center"><img src="docs/images/crab-error.gif" width="120" alt="Crab slumped under a rain cloud"><br><sub><b>Something failed</b></sub></td>
+<td align="center"><img src="docs/images/crab-sleeping.gif" width="120" alt="Sleeping crab"><br><sub><b>Asleep</b></sub></td>
+</tr>
+</table>
+</div>
+
+The crab also holds a page while reading, a magnifying glass while searching, a
+globe on the web, a clipboard while planning and a puzzle piece for MCP tools.
+It tosses and catches the new prop each time Claude switches tools.
+
+## Answer Claude without switching windows
+
+<div align="center">
+<img src="docs/images/card-permission.png" width="32%" alt="Permission prompt for a Bash command">
+<img src="docs/images/card-edit.png" width="32%" alt="Permission prompt for a file edit, showing a diff">
+<img src="docs/images/card-question.png" width="32%" alt="A question from Claude with three options">
+</div>
+
+Each card mirrors the prompt in the Claude app: the command or diff, the same
+options and the same wording. You can still answer in the Claude app instead;
+whichever you answer first wins, and the crab's card disappears.
+
+## Requirements
+
+- macOS 14 Sonoma or later
+- [Claude Code](https://docs.claude.com/en/docs/claude-code): the CLI, or the Code tab in the Claude desktop app
+- To build from source:
+  - [Rust](https://rustup.rs) (stable);
+  - Xcode or the Xcode Command Line Tools (Swift 5.10 or later).
+
+## Install
+
+**1. Build the app**
 
 ```bash
+git clone https://github.com/milangtoth/Claudia.git
+cd Claudia
 ./macos/build-app.sh
 ```
+
+This produces `dist/Claudia.app`. Move it to `/Applications` if you like.
+
+**2. Open it**
 
 ```bash
 open dist/Claudia.app
 ```
 
-Then open the crab's menu-bar icon and choose **Install Claude Code Hooks…**,
-or run this from a terminal:
+The crab appears in the bottom-right corner, and a crab icon appears in the menu bar.
+
+**3. Connect it to Claude Code**
+
+Choose **Install Claude Code Hooks…** from the menu-bar icon, or run:
 
 ```bash
 dist/Claudia.app/Contents/Resources/bin/claudiad install-hooks
 ```
 
-This adds Claudia's hooks to `~/.claude/settings.json`, keeps everything
-already there, and saves a backup as `settings.json.claudia-bak`. To remove
-them, run `claudiad uninstall-hooks`. New Claude sessions pick up the hooks.
+This adds Claudia's hooks to `~/.claude/settings.json`. It keeps everything
+already there and saves a backup next to it as `settings.json.claudia-bak`.
+Then start Claude on something and watch the crab wake up.
 
-### Using it
+## Usage
 
-- Drag the crab anywhere. Click it to list sessions, or to focus the pending card.
-- **⌥⌘C** focuses the top card from any app. Then **1–4** picks an option,
-  **Return** confirms and **Esc** denies. Focus returns to your app afterwards.
-- Menu bar options: Hide/Show, Do Not Disturb (prompts go only to the Claude
-  app), Reset Position, Launch at Login.
+| | |
+|---|---|
+| **Move the crab** | Drag it anywhere. It remembers its spot. |
+| **See all sessions** | Click the crab. |
+| **Answer a prompt** | Click an option, or press **⌥⌘C** then **1–4**. **Return** confirms and **Esc** denies. |
+| **Hand a prompt back to Claude** | Click **Answer in Claude app** on the card. |
+| **Dismiss "Done"** | Click ✕ on the bubble. |
+| **Pause the crab** | **Do Not Disturb** in the menu bar. Prompts then go only to the Claude app. |
+| **Start at login** | **Launch at Login** in the menu bar. |
 
-## Architecture
+## How it works
 
+```mermaid
+flowchart LR
+    CC["Claude Code"] -- "hook event (JSON)" --> H["claudia-hook<br/><sub>tiny Rust shim</sub>"]
+    H -- "loopback TCP" --> D["claudiad<br/><sub>Rust daemon</sub>"]
+    D -- "WebSocket" --> F["Claudia.app<br/><sub>SwiftUI frontend</sub>"]
+    F -- "your answer" --> D
+    D -- "decision" --> H
+    H -- "stdout" --> CC
 ```
-crates/claudia-protocol  wire types (the contract every frontend speaks)
-crates/claudia-core      pure logic: events → mood/headline, prompt queue, answer → hook JSON
-crates/claudiad          daemon (tokio/axum): hook listener + WebSocket hub + hook installer
-crates/claudia-hook      tiny shim Claude Code runs per hook event; never blocks Claude
-macos/ClaudiaPet         SwiftUI/AppKit frontend (floating NSPanel, sprite crab, prompt cards)
-assets/crab/crab.json    the crab's pixel art and animations, shared by every frontend
-tools/make_crab_sprites.py  source of truth for the art: edit it, then rerun it to regenerate crab.json
-tools/make_app_icon.swift   renders the app icon from crab.json (build-app.sh runs it)
-```
 
-Everything except `macos/` is portable Rust. A Windows or Linux pet only needs
-a new frontend that speaks [docs/protocol.md](docs/protocol.md).
+1. Claude Code runs `claudia-hook` for every [hook event](https://docs.claude.com/en/docs/claude-code/hooks):
+   sessions starting, tool calls, permission requests, finishing, and so on.
+2. The hook passes the event to `claudiad`, which works out the crab's mood and
+   what to show. For a prompt, it waits for your answer.
+3. The macOS app draws the crab and the cards. When you answer, the decision goes
+   back through the hook to Claude, in exactly the format Claude Code expects.
 
-### Safety
+Everything except the macOS app is portable Rust, and the crab's art lives in
+one shared file ([`assets/crab/crab.json`](assets/crab/crab.json)). A Windows or
+Linux version only needs a new frontend that speaks the
+[documented protocol](docs/protocol.md).
 
-- The pet never approves anything on its own. Every allow comes from your click or keypress.
-- Claude Code still applies your deny and ask rules after a hook allows something.
-- Sockets bind to `127.0.0.1` and require the token in `~/.claudia/token`.
-- If the daemon or pet isn't running, the hook exits silently and Claude behaves normally.
-- Quitting the pet hands any open prompts back to the Claude app.
+## Safety and privacy
 
-### Configuration: `~/.claudia/config.json`
+- **You approve everything.** Claudia never answers on its own. Claude Code's own
+  deny and ask rules still apply after you click allow.
+- **Local only.** The daemon listens on `127.0.0.1` and requires a random token
+  stored in `~/.claudia/token`. Nothing is sent anywhere else.
+- **Fails safe.** If Claudia isn't running, the hook exits instantly and Claude
+  works exactly as before. Quitting Claudia hands any open prompt back to the Claude app.
+
+## Configuration
+
+Optional settings go in `~/.claudia/config.json`:
 
 ```json
-{ "ws_port": 47823, "hook_port": 47824, "intercept_pretooluse_prompts": false, "log_events": false }
+{
+  "ws_port": 47823,
+  "hook_port": 47824,
+  "intercept_pretooluse_prompts": false,
+  "log_events": false
+}
 ```
 
-- `intercept_pretooluse_prompts`: answer AskUserQuestion and plans through
-  `PreToolUse`. Only needed if your Claude host doesn't send them through
-  `PermissionRequest`. It blocks the host's own question UI until the pet
-  answers or you click "Answer in Claude app".
-- `log_events`: append raw hook payloads to `~/.claudia/events.jsonl`. Useful for debugging.
+| Key | What it does |
+|---|---|
+| `ws_port`, `hook_port` | Local ports used by the app and the hook. |
+| `intercept_pretooluse_prompts` | Answer questions and plans through the `PreToolUse` hook. Only needed if your Claude host doesn't send them as permission requests. |
+| `log_events` | Write every hook event to `~/.claudia/events.jsonl` for debugging. It includes commands and file contents, so leave it off normally. |
+
+## Uninstall
+
+Choose **Uninstall Claude Code Hooks…** from the menu-bar icon, or run
+`claudiad uninstall-hooks`. Only Claudia's entries are removed. Then quit
+Claudia and delete `Claudia.app` and `~/.claudia`.
 
 ## Development
 
 ```bash
-cargo test --workspace
+cargo test --workspace                                      # protocol, engine, installer, end-to-end hook tests
+CLAUDIA_BIN_DIR=$PWD/target/release swift run --package-path macos/ClaudiaPet   # run the app from source
 ```
+
+<details>
+<summary><b>Project layout</b></summary>
+
+```
+crates/claudia-protocol      wire types: the contract every frontend speaks
+crates/claudia-core          events → mood and headline, prompt queue, answer → hook output
+crates/claudiad              daemon: hook listener, WebSocket hub, hook installer
+crates/claudia-hook          the shim Claude Code runs for each hook event
+macos/ClaudiaPet             SwiftUI/AppKit frontend: floating panel, crab, prompt cards
+assets/crab/crab.json        the crab's pixel art and animations, shared by every frontend
+tools/make_crab_sprites.py   source of the art; run it to regenerate crab.json
+tools/make_app_icon.swift    renders the app icon from crab.json (build-app.sh runs it)
+tools/make_readme_assets.swift  renders the GIFs and icon used in this README
+docs/protocol.md             the hook and WebSocket protocol, and the sprite format
+```
+
+</details>
+
+<details>
+<summary><b>Working on the art</b></summary>
+
+The art is defined in [`tools/make_crab_sprites.py`](tools/make_crab_sprites.py).
+After editing it, regenerate the sheet and check every frame in one image:
 
 ```bash
-CLAUDIA_BIN_DIR=$PWD/target/release swift run --package-path macos/ClaudiaPet
+python3 tools/make_crab_sprites.py
+CLAUDIA_SHEET_SCALE=6 swift run --package-path macos/ClaudiaPet ClaudiaPet --render-sheet sheet.png
 ```
 
-To review the art, render every frame of every animation into one image
-(add animation-name prefixes such as `idle work.` to filter, and set
-`CLAUDIA_SHEET_SCALE=8` to zoom in):
+Add animation-name prefixes after the file name (for example `idle work.`) to
+render only some animations. To refresh the README images, run
+`swift tools/make_readme_assets.swift assets/crab/crab.json docs/images`.
 
-```bash
-python3 tools/make_crab_sprites.py && swift run --package-path macos/ClaudiaPet ClaudiaPet --render-sheet sheet.png
-```
+</details>
 
-`CLAUDIA_SNAPSHOT_DIR=/some/dir` makes the macOS app write a PNG of its window
-after every state change, which helps with UI work without Screen Recording
-permission.
+<details>
+<summary><b>Debugging tips</b></summary>
+
+- `claudiad status` shows whether the daemon is running and the hooks are installed.
+- `CLAUDIA_SNAPSHOT_DIR=/some/dir` makes the app save a PNG of its window after
+  every change. This works without Screen Recording permission.
+- `"log_events": true` in the config records every hook event Claudia receives.
+
+</details>
+
+## Acknowledgements
+
+- Inspired by the pets in OpenAI's Codex app.
+- The crab's style follows Claude's mascot animations, as taken apart in
+  [*Reverse-Engineering Claude AI's Mascot Animations*](https://tympanus.net/codrops/2026/05/05/reverse-engineering-claude-ais-mascot-animations-with-svg-and-gsap/) on Codrops.
+
+<sub>Claudia is an unofficial fan project and is not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.</sub>

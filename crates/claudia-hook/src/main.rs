@@ -24,7 +24,10 @@ fn claudia_dir() -> Option<PathBuf> {
     if let Some(d) = std::env::var_os("CLAUDIA_HOME") {
         return Some(PathBuf::from(d));
     }
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
+    // Same rule as claudiad: on Windows the profile folder wins, because Git
+    // Bash (which runs the hooks) sets a HOME of its own.
+    let (first, second) = if cfg!(windows) { ("USERPROFILE", "HOME") } else { ("HOME", "USERPROFILE") };
+    let home = std::env::var_os(first).or_else(|| std::env::var_os(second))?;
     Some(PathBuf::from(home).join(".claudia"))
 }
 
@@ -123,13 +126,45 @@ fn usage_line(payload: &Value) -> String {
     }
 }
 
+/// Git Bash, which Claude Code uses for commands on Windows:
+/// `CLAUDE_CODE_GIT_BASH_PATH`, else `bash.exe` on PATH, else Git's default
+/// install location.
+#[cfg(windows)]
+fn git_bash() -> Option<PathBuf> {
+    let candidates = std::env::var_os("CLAUDE_CODE_GIT_BASH_PATH")
+        .map(PathBuf::from)
+        .into_iter()
+        .chain(std::env::var_os("PATH").into_iter().flat_map(|p| {
+            std::env::split_paths(&p).map(|d| d.join("bash.exe")).collect::<Vec<_>>()
+        }))
+        .chain(["C:\\Program Files\\Git\\bin\\bash.exe".into()]);
+    for c in candidates {
+        // WSL's launcher would run the command in Linux, not here.
+        let wsl = c.to_string_lossy().to_ascii_lowercase().contains("\\windows\\system32");
+        if c.is_file() && !wsl {
+            return Some(c);
+        }
+    }
+    None
+}
+
 fn run_command(cmd: &str, input: &[u8]) -> i32 {
     use std::process::{Command, Stdio};
+    // The user's statusline was written for the shell Claude Code runs it
+    // in: Git Bash. Without Git, cmd.exe (raw, so quotes stay as written).
     #[cfg(windows)]
-    let mut c = {
-        let mut c = Command::new("cmd");
-        c.args(["/C", cmd]);
-        c
+    let mut c = match git_bash() {
+        Some(bash) => {
+            let mut c = Command::new(bash);
+            c.args(["-c", cmd]);
+            c
+        }
+        None => {
+            use std::os::windows::process::CommandExt;
+            let mut c = Command::new("cmd");
+            c.raw_arg("/C").raw_arg(cmd);
+            c
+        }
     };
     #[cfg(not(windows))]
     let mut c = {

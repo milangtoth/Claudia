@@ -117,7 +117,7 @@ fn write_settings(path: &PathBuf, value: &Value) -> Result<(), String> {
     text.push('\n');
     let tmp = path.with_extension("json.claudia-tmp");
     std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+    paths::replace_file(&tmp, path).map_err(|e| e.to_string())
 }
 
 fn shim_name() -> &'static str {
@@ -148,7 +148,8 @@ fn copy_shim(source: &PathBuf, target: &PathBuf) -> Result<(), String> {
         // Write to a temp name and rename so a running shim is never torn.
         let tmp = target.with_extension("new");
         std::fs::copy(source, &tmp).map_err(|e| format!("copy shim: {e}"))?;
-        std::fs::rename(&tmp, target).map_err(|e| e.to_string())?;
+        move_aside_if_running(target);
+        paths::replace_file(&tmp, target).map_err(|e| format!("install shim: {e}"))?;
     }
     clear_quarantine(target);
     paths::load_or_create_token().map_err(|e| e.to_string())?;
@@ -245,8 +246,42 @@ fn clear_quarantine(path: &std::path::Path) {
         .status();
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Windows' counterpart: the Mark of the Web, an alternate data stream on
+/// files that came from a download.
+#[cfg(windows)]
+fn clear_quarantine(path: &std::path::Path) {
+    let mut stream = path.as_os_str().to_owned();
+    stream.push(":Zone.Identifier");
+    let _ = std::fs::remove_file(stream);
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn clear_quarantine(_: &std::path::Path) {}
+
+/// Windows can't replace a running .exe, and a held prompt keeps the shim
+/// running for up to an hour. It can rename one, though: move the old shim
+/// aside (running copies keep working) and clean up earlier leftovers.
+#[cfg(windows)]
+fn move_aside_if_running(target: &std::path::Path) {
+    let Some(dir) = target.parent() else { return };
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for e in entries.flatten() {
+            if e.file_name().to_string_lossy().starts_with("claudia-hook.old-") {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
+    if target.exists() && std::fs::remove_file(target).is_err() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let _ = std::fs::rename(target, dir.join(format!("claudia-hook.old-{stamp}.exe")));
+    }
+}
+
+#[cfg(not(windows))]
+fn move_aside_if_running(_: &std::path::Path) {}
 
 fn uninstall_hooks(dry_run: bool) -> Result<(), String> {
     let settings_path = paths::claude_settings();

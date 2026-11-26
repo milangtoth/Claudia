@@ -8,7 +8,11 @@ permissions:
   contents: write
 
 jobs:
+  windows:
+    uses: ./.github/workflows/windows.yml
+
   release:
+    needs: windows
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +40,12 @@ jobs:
       - name: Build universal app
         run: ./macos/build-app.sh --release
 
+      - name: Get the Windows installer
+        uses: actions/download-artifact@v4
+        with:
+          name: claudia-windows
+          path: dist/windows
+
       - name: Release notes from CHANGELOG.md
         run: |
           awk -v v="$VERSION" '
@@ -46,10 +56,15 @@ jobs:
           ' CHANGELOG.md > notes.md
           cat >> notes.md <<'NOTES'
 
-          ### Install
+          ### Install on macOS
           1. Download **Claudia-${{ env.VERSION }}-macos.zip** below, unzip it and move **Claudia.app** to Applications.
           2. Open it. macOS blocks it the first time because it isn't notarized: open **System Settings → Privacy & Security** and click **Open Anyway**.
-          3. Choose **Install Claude Code Hooks…** from the crab in the menu bar.
+          3. The Setup Assistant connects Claude Code.
+
+          ### Install on Windows (preview)
+          1. Download **Claudia_${{ env.VERSION }}_x64-setup.exe** below and run it. It installs for your user only, without admin rights.
+          2. Windows SmartScreen warns because the installer isn't signed: click **More info → Run anyway**.
+          3. The Setup Assistant connects Claude Code.
           NOTES
 
       - name: Publish the release
@@ -60,4 +75,5 @@ jobs:
             --title "Claudia $VERSION" \
             --notes-file notes.md \
             "dist/Claudia-$VERSION-macos.zip" \
-            "dist/Claudia-$VERSION-macos.zip.sha256"
+            "dist/Claudia-$VERSION-macos.zip.sha256" \
+            dist/windows/*

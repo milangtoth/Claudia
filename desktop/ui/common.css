@@ -1,0 +1,78 @@
+:root {
+  --orange: #d97757;
+  --orange-soft: rgba(217, 119, 87, 0.15);
+  --text: #1f1d1c;
+  --text-2: #5f5a55;
+  --text-3: #8f8983;
+  --surface: #faf9f7;
+  --surface-2: rgba(31, 29, 28, 0.06);
+  --hover: rgba(31, 29, 28, 0.07);
+  --border: rgba(31, 29, 28, 0.1);
+  --window: #f6f4f1;
+  --field: #ffffff;
+  --green: #2f8a4c;
+  --red: #c0483f;
+  --add-bg: rgba(47, 138, 76, 0.12);
+  --del-bg: rgba(192, 72, 63, 0.12);
+  --shadow: 0 4px 20px rgba(0, 0, 0, 0.22);
+  color-scheme: light dark;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f3f0ec;
+    --text-2: #b4ada6;
+    --text-3: #857e78;
+    --surface: #2b2826;
+    --surface-2: rgba(255, 255, 255, 0.07);
+    --hover: rgba(255, 255, 255, 0.08);
+    --border: rgba(255, 255, 255, 0.12);
+    --window: #201e1d;
+    --field: #2c2927;
+    --green: #6cc287;
+    --red: #e47c72;
+    --add-bg: rgba(108, 194, 135, 0.14);
+    --del-bg: rgba(228, 124, 114, 0.14);
+    --shadow: 0 4px 22px rgba(0, 0, 0, 0.5);
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--text); }
+
+button { font: inherit; color: inherit; }
+
+.btn {
+  border: 1px solid var(--border);
+  background: var(--field);
+  border-radius: 6px;
+  padding: 5px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) { background: var(--hover); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.primary { background: var(--orange); border-color: var(--orange); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: #c96849; }
+
+.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--orange);
+  cursor: pointer;
+  font-size: 12px;
+}
+.link:hover { text-decoration: underline; }
+
+input[type="text"], input[type="number"], textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--orange); outline-offset: 1px; }

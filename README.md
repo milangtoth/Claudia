@@ -98,7 +98,8 @@ whichever you answer first wins, and the crab's card disappears.
 
 ## Requirements
 
-- macOS 14 Sonoma or later, on Apple Silicon or Intel
+- macOS 14 Sonoma or later, on Apple Silicon or Intel, or Windows 10 or 11
+  (64-bit, preview)
 - [Claude Code](https://docs.claude.com/en/docs/claude-code): the CLI, or the Code tab in the Claude desktop app
 
 ## Install
@@ -139,6 +140,20 @@ and watch the crab wake up.
 You can rerun the assistant, or change any of it, from **Settings…** in the
 menu-bar icon.
 
+### Windows (preview)
+
+1. Download **Claudia_x.y.z_x64-setup.exe** from the
+   [latest release](https://github.com/milangtoth/Claudia/releases/latest) and
+   run it. It installs for your user only and doesn't need admin rights.
+2. The installer isn't signed yet, so SmartScreen warns about it. Click
+   **More info → Run anyway**.
+3. Follow the setup assistant, as on the Mac.
+
+The crab sits above the taskbar. Its tray icon has Settings, Do Not Disturb
+and Quit, and **Ctrl+Alt+Shift+C** brings a waiting card to the front.
+Claude Code on Windows runs hooks through Git for Windows, which it needs
+anyway.
+
 ### Build from source
 
 You need [Rust](https://rustup.rs) (stable) and Xcode or the Xcode Command Line
@@ -154,6 +169,14 @@ open dist/Claudia.app
 `./macos/build-app.sh --release` builds the universal (Apple Silicon and Intel)
 app and the release zip instead. To install the hooks from a terminal, run
 `dist/Claudia.app/Contents/Resources/bin/claudiad install-hooks`.
+
+The Windows app is a [Tauri](https://tauri.app) app in `desktop/`. On Windows,
+with Rust and the Tauri CLI (`cargo install tauri-cli --version "^2" --locked`):
+
+```bash
+./desktop/prepare.sh --release            # builds claudiad and claudia-hook for bundling
+cd desktop/src-tauri && cargo tauri build # writes the installer to target/release/bundle/nsis
+```
 
 ## Usage
 
@@ -259,7 +282,9 @@ The settings live in `~/.claudia/config.json`:
 In **Settings**, turn off live terminal updates if you turned them on (this
 restores your own statusline) and click **Uninstall** next to the hooks. From a terminal, run
 `claudiad uninstall-statusline` and `claudiad uninstall-hooks`. Only Claudia's
-entries are removed. Then quit Claudia and delete `Claudia.app` and `~/.claudia`.
+entries are removed. Then quit Claudia and delete `Claudia.app` and `~/.claudia`. On Windows,
+uninstall Claudia from **Settings → Apps** after removing the hooks, then delete
+`%USERPROFILE%\.claudia`.
 
 ## Development
 
@@ -278,6 +303,7 @@ crates/claudia-core          events → mood and headline, prompt queue, answer 
 crates/claudiad              daemon: hook listener, WebSocket hub, hook installer
 crates/claudia-hook          the shim Claude Code runs for each hook event
 macos/ClaudiaPet             SwiftUI/AppKit frontend: floating panel, crab, prompt cards
+desktop/                     Tauri frontend for Windows: Rust shell (src-tauri) and HTML/JS UI (ui)
 assets/crab/crab.json        the crab's pixel art and animations, shared by every frontend
 tools/make_crab_sprites.py   source of the art; run it to regenerate crab.json
 tools/make_app_icon.swift    renders the app icon from crab.json (build-app.sh runs it)

@@ -32,8 +32,16 @@ fn is_ours(hook: &Value) -> bool {
 
 /// Quote a path for the shell Claude Code runs hook commands in.
 pub fn shell_quote(path: &str) -> String {
-    if cfg!(windows) {
-        format!("\"{path}\"")
+    quote_for(path, cfg!(windows))
+}
+
+/// On Windows Claude Code runs hook commands through Git Bash (cmd.exe when
+/// Git isn't installed). Forward slashes in double quotes work in both;
+/// `$` and backticks are escaped for bash (`"` can't occur in a Windows path).
+pub fn quote_for(path: &str, windows: bool) -> String {
+    if windows {
+        let p = path.replace('\\', "/").replace('$', "\\$").replace('`', "\\`");
+        format!("\"{p}\"")
     } else {
         format!("'{}'", path.replace('\'', r"'\''"))
     }
@@ -134,6 +142,17 @@ mod tests {
     fn uninstall_drops_empty_hooks_section() {
         let inst = install(&json!({}), "claudia-hook");
         assert_eq!(uninstall(&inst), json!({}));
+    }
+
+    #[test]
+    fn windows_quoting() {
+        assert_eq!(
+            quote_for(r"C:\Users\Ana Tóth\.claudia\bin\claudia-hook.exe", true),
+            r#""C:/Users/Ana Tóth/.claudia/bin/claudia-hook.exe""#
+        );
+        assert_eq!(quote_for(r"C:\a$b`c\x.exe", true), r#""C:/a\$b\`c/x.exe""#);
+        // Still recognised as ours by the marker.
+        assert!(quote_for(r"C:\x\claudia-hook.exe", true).contains(MARKER));
     }
 
     #[test]

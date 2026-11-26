@@ -1,11 +1,33 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// The user's home folder. On Windows the profile folder comes first: Git
+/// Bash sets its own `HOME` for the hooks it runs, while an app started
+/// from the desktop has none, and every Claudia process must agree.
 pub fn home() -> PathBuf {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
+    let (first, second) = if cfg!(windows) { ("USERPROFILE", "HOME") } else { ("HOME", "USERPROFILE") };
+    std::env::var_os(first)
+        .or_else(|| std::env::var_os(second))
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// Move `from` over `to`. Windows refuses while another process (Claude
+/// Code, the daemon's config check) has `to` open, so retry briefly there.
+pub fn replace_file(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    let tries = if cfg!(windows) { 20 } else { 1 };
+    let mut last = None;
+    for i in 0..tries {
+        match std::fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) => last = Some(e),
+        }
+        if i + 1 < tries {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+    let _ = std::fs::remove_file(from);
+    Err(last.unwrap())
 }
 
 /// `~/.claudia` (override with `CLAUDIA_HOME`).
@@ -206,7 +228,7 @@ pub fn write_config(path: &std::path::Path, cfg: &Config) -> Result<(), String> 
     text.push('\n');
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+    replace_file(&tmp, path).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

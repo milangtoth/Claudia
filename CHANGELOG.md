@@ -4,6 +4,14 @@ All notable changes to Claudia are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Claudia for Windows (preview): the crab, cards, tray icon, Settings and
+  setup assistant as a [Tauri](https://tauri.app) app in `desktop/`, with a
+  per-user installer. It speaks the same protocol and draws the same crab as
+  the macOS app.
+
 ## [0.2.0] - 2026-11-22
 
 ### Added

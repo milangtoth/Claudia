@@ -1,0 +1,56 @@
+name: Windows build
+
+# Builds the Windows installer (Tauri app in desktop/ plus claudiad and
+# claudia-hook). Runs on pushes, by hand, and from release.yml.
+on:
+  push:
+    branches: [main, windows]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            desktop/src-tauri -> target
+
+      - name: Backend tests
+        run: cargo test --workspace
+
+      - name: Build claudiad and claudia-hook
+        run: ./desktop/prepare.sh --release
+
+      - name: Install the Tauri CLI
+        run: cargo install tauri-cli --version 2.12.6 --locked
+
+      - name: Build the installer
+        working-directory: desktop/src-tauri
+        run: cargo tauri build --ci
+
+      - name: Collect the installer
+        run: |
+          set -e
+          setup="$(ls desktop/src-tauri/target/release/bundle/nsis/*-setup.exe | head -1)"
+          mkdir -p dist
+          cp "$setup" dist/
+          name="$(basename "$setup")"
+          (cd dist && sha256sum "$name" > "$name.sha256")
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: claudia-windows
+          path: dist/*
+          if-no-files-found: error
